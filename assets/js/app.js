@@ -138,6 +138,19 @@ appData = {
                     document.querySelectorAll('.loading-placeholder').forEach(el => {
                         el.innerHTML = '数据加载失败，<button id="retryBtn" style="background:var(--seal);color:var(--on-accent);border:none;padding:4px 12px;border-radius:var(--radius-s);cursor:pointer;">点击重试</button>';
                     });
+                    // 顶部固定提示，避免用户只看到「加载中…」
+                    try {
+                        var bar = document.getElementById('dataErrorBar');
+                        if (!bar) {
+                            bar = document.createElement('div');
+                            bar.id = 'dataErrorBar';
+                            bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9999;' +
+                                'background:#a61b29;color:#fff;font-size:13px;line-height:1.7;padding:10px 14px;text-align:center;';
+                            bar.innerHTML = '⚠ 数据加载失败：' + (err && err.message ? err.message : '网络异常') +
+                                '<br><span style="opacity:.85;font-size:12px">请检查网络后下拉刷新；反复出现请把本行截图发给维护者</span>';
+                            document.body.appendChild(bar);
+                        }
+                    } catch (e2) {}
                     const retry = document.getElementById('retryBtn');
                     if (retry) retry.addEventListener('click', loadAllData);
                 }
@@ -147,32 +160,62 @@ appData = {
             try { renderAll(); } catch (e) { console.error('页面渲染失败:', e); }
             try { initPage(); } catch (e) { console.warn('页面初始化失败:', e); }
         }
+        const RENDER_ERRORS = [];
+        function safeRender(name, fn) {
+            try {
+                fn();
+            } catch (e) {
+                RENDER_ERRORS.push(name + '：' + (e && e.message ? e.message : e));
+                console.warn('渲染失败 [' + name + ']', e);
+            }
+        }
         function renderAll() {
-            renderScrollNotice();
-            renderDocCode();
-            renderFooter();
-            renderBanner();
-            try { renderOrgChart(); } catch (e) { console.warn('组织架构图渲染失败:', e); }
-            try { renderEmergency(); } catch (e) { console.warn('治理状态看板渲染失败:', e); }
-            try { renderSurveys(); } catch (e) { console.warn('普查汇总渲染失败:', e); }
-            try { renderGroups(); } catch (e) { console.warn('开放群聊入口渲染失败:', e); }
-            renderNews();
-            renderTimeline();
-            renderHistoryVolumes();
-            renderEvents();
-            renderModTimeline();
-            renderModList();
-            renderWiki('base');
-            renderFaq();
-            renderCorePeople();
-            renderRetiredPeople();
-            renderOldPeople();
-            renderStaffPeople();
-            renderCommonPeople();
-            renderZones();
-            renderMembers();
-            initEditLinks();
+            RENDER_ERRORS.length = 0;
+            safeRender('滚动公告', renderScrollNotice);
+            safeRender('备案号', renderDocCode);
+            safeRender('页脚', renderFooter);
+            safeRender('轮播', renderBanner);
+            safeRender('组织架构', renderOrgChart);
+            safeRender('治理看板', renderEmergency);
+            safeRender('普查表', renderSurveys);
+            safeRender('群入口', renderGroups);
+            safeRender('公告列表', renderNews);
+            safeRender('大事记', renderTimeline);
+            safeRender('史书面板', renderHistoryVolumes);
+            safeRender('事件专题', renderEvents);
+            safeRender('MOD年表', renderModTimeline);
+            safeRender('MOD清单', renderModList);
+            safeRender('百科', () => renderWiki('base'));
+            safeRender('问答', renderFaq);
+            safeRender('核心人物', renderCorePeople);
+            safeRender('已退人物', renderRetiredPeople);
+            safeRender('元老', renderOldPeople);
+            safeRender('骨干', renderStaffPeople);
+            safeRender('普通管理', renderCommonPeople);
+            safeRender('分区', renderZones);
+            safeRender('编辑成员', renderMembers);
+            safeRender('编辑入口', initEditLinks);
             adaptMobileSidebar();
+            showRenderErrors();
+        }
+        // 渲染出错时在页面底部挂一条可见提示，便于排查
+        function showRenderErrors() {
+            const old = document.getElementById('renderErrorBar');
+            if (old) old.remove();
+            if (!RENDER_ERRORS.length) return;
+            const bar = document.createElement('div');
+            bar.id = 'renderErrorBar';
+            bar.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:9998;' +
+                'background:#a61b29;color:#fff;font-size:12px;line-height:1.6;padding:10px 12px;' +
+                'border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.3);max-height:40vh;overflow:auto;';
+            bar.innerHTML = '<b>页面有 ' + RENDER_ERRORS.length + ' 处未能渲染</b><br>' +
+                RENDER_ERRORS.map(escapeHtml).join('<br>') +
+                '<div style="margin-top:6px;opacity:.8">把这一条截图发给维护者即可定位</div>';
+            document.body.appendChild(bar);
+            setTimeout(() => { if (bar.parentNode) bar.remove(); }, 20000);
+        }
+        function escapeHtml(s) {
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         }
         function renderOrgChart() {
             const org = appData.org || {};
@@ -212,6 +255,7 @@ appData = {
                 if (td.status === 'paralyzed') cls.push('is-paralyzed');
                 if (td.status === 'building') cls.push('is-building');
                 if (td.status === 'frozen') cls.push('is-frozen');
+                if (td.status === 'canceled') cls.push('is-canceled');
                 const mainNode = `<div class="${cls.join(' ')}">
                     <div class="org-node-title">${td.name}<span class="org-badge ${td.status}">${td.statusText}</span></div>
                     <div class="org-node-role">主管：${td.owner}　·　${td.ownerNote}</div>
@@ -345,8 +389,10 @@ appData = {
             document.getElementById('docCode').textContent = `${s.recordNumber || ''} ｜ 全域在册 ${s.totalMembers || 0} 人 ｜ 非官方社群自治门户`;
         }
         function renderFooter() {
-            const s = appData.site;
-            document.querySelector('#footerBox .footer-inner').innerHTML = `
+            const s = appData.site || {};
+            const inner = document.querySelector('#footerBox .footer-inner');
+            if (!inner) return;
+            inner.innerHTML = `
                 <div class="footer-grid">
                     <div class="footer-col">
                         <h5>门户信息</h5>
@@ -387,7 +433,12 @@ appData = {
             const box = document.getElementById('bannerBox');
             box.innerHTML = appData.banner.map(item => {
                 if (item.type === 'image') {
-                    return `<div class="banner-item img-banner"><img src="${item.src}" alt="${item.alt || ''}"></div>`;
+                    var src = item.src;
+                    var fallback = src;
+                    if (src.indexOf('ic_launcher') >= 0) {
+                        src = 'api/site/logo?v=' + Date.now();
+                    }
+                    return `<div class="banner-item img-banner"><img src="${src}" alt="${item.alt || ''}" onerror="this.onerror=null;this.src='${fallback}'"></div>`;
                 }
                 return `<div class="banner-item">${item.text}</div>`;
             }).join('');
@@ -419,19 +470,55 @@ appData = {
                 </div>
             `).join('');
         }
+        function fetchFullHistory() {
+            if (appData.historyFull) return Promise.resolve(appData.historyFull);
+            if (appData.historyFullPromise) return appData.historyFullPromise;
+            var token = '';
+            try { token = localStorage.getItem('xinyushe-admin-token') || ''; } catch (e) {}
+            if (!token) return Promise.reject(Object.assign(new Error('needs-login'), { status: 401 }));
+            appData.historyFullPromise = fetch('api/history/full', {
+                headers: { 'Authorization': 'Bearer ' + token }
+            }).then(function (r) {
+                return r.text().then(function (txt) {
+                    var data = null;
+                    try { data = txt ? JSON.parse(txt) : null; } catch (e) {}
+                    if (!r.ok || !data || data.ok === false) {
+                        var err = new Error((data && data.error) || ('HTTP ' + r.status));
+                        err.status = r.status;
+                        throw err;
+                    }
+                    appData.historyFull = data.volumes || [];
+                    return appData.historyFull;
+                });
+            }).catch(function (e) { appData.historyFullPromise = null; throw e; });
+            return appData.historyFullPromise;
+        }
         function renderVolumeInto(body, index, version) {
             const vol = appData.historyVolumes[index] || {};
-            const html = version === 'full' ? (vol.full || vol.content || '') : (vol.content || '');
             body.innerHTML = `
                 <div class="history-switch">
                     <button type="button" data-ver="public" class="${version === 'public' ? 'active' : ''}">对外版</button>
                     <button type="button" data-ver="full" class="${version === 'full' ? 'active' : ''}">全本原文</button>
-                    <span class="tip">${version === 'full' ? '逐字保留原文，含原始引语与史论批注' : '保留全部事实与时间，人身攻讦式原话改为间接叙述'}</span>
+                    <span class="tip">${version === 'full' ? '逐字保留原文 · 仅登录成员可见' : '保留全部事实与时间，人身攻讦式原话改为间接叙述'}</span>
                 </div>
-                <div class="history-volume">${sanitizeHtml(html)}</div>`;
+                <div class="history-volume">${version === 'full' ? '<div class="loading-placeholder">正在加载全本原文…</div>' : sanitizeHtml(vol.content || '')}</div>`;
             body.querySelectorAll('.history-switch button').forEach(btn => {
                 btn.addEventListener('click', () => renderVolumeInto(body, index, btn.dataset.ver));
             });
+            if (version === 'full') {
+                const holder = body.querySelector('.history-volume');
+                fetchFullHistory().then(function (list) {
+                    const item = list && list[index];
+                    if (!item || !item.full) throw new Error('该卷全本原文暂缺');
+                    holder.innerHTML = sanitizeHtml(item.full);
+                }).catch(function (err) {
+                    if (err.status === 401 || err.message === 'needs-login') {
+                        holder.innerHTML = '<div class="loading-placeholder">全本原文仅登录成员可见。<a href="admin/panel.html" style="color:var(--seal)">去登录 →</a></div>';
+                    } else {
+                        holder.innerHTML = '<div class="loading-placeholder">全本原文加载失败：' + escapeHtml(err.message) + '</div>';
+                    }
+                });
+            }
         }
         function renderEvents() {
             document.getElementById('eventsBox').innerHTML = Object.entries(appData.events).map(([key, item]) => `
@@ -520,7 +607,7 @@ appData = {
             document.getElementById('commonPeopleBox').innerHTML = commonKeys.map(peopleCard).join('');
         }
         function renderZones() {
-            const zoneOrder = ['1','2','3','4','5','5b','6','7','8','9','10','11','12','13','14','15','16','17','18','19','20','qmy','tcy','tbc','qcs','qws','shumi','qws_old','ziyou'];
+            const zoneOrder = ['1','2','3','4','5','5b','6','7','8','9','10','11','12','13','14','15','16','17','18','19','20','21','22','tcy','tbc','qmy','qcs','qws','shumi','qws_old','ziyou'];
             document.getElementById('zonesBox').innerHTML = zoneOrder.map(key => {
                 const z = appData.zones[key];
                 if (!z) return '';
@@ -552,13 +639,18 @@ appData = {
                     box.innerHTML = '<div class="loading-placeholder">暂无编辑成员，欢迎申请</div>';
                     return;
                 }
-                const roleName = r => r === 'super' ? '超级管理员' : r === 'viewer' ? '只读' : '编辑';
+                const roleName = r => r === 'owner' ? '网站总长' : r === 'super' ? '超级管理员' : r === 'viewer' ? '只读' : '管理';
                 box.innerHTML = list.map(m => {
                     const d0 = new Date(m.joined || Date.now());
                     const date = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0');
+                    const shown = m.displayName || m.username;
+                    const initial = (shown || '?').slice(0, 1).toUpperCase();
+                    const av = m.avatar
+                        ? `<img class="mem-avatar" src="${m.avatar}" alt="${shown}">`
+                        : `<span class="mem-avatar">${initial}</span>`;
                     return `<div class="mem-card tone-${m.role}">
-                        <span class="mem-avatar">${(m.username || '?').slice(0, 1).toUpperCase()}</span>
-                        <span class="mem-name">${m.username}</span>
+                        ${av}
+                        <span class="mem-name">${shown}</span>
                         <span class="mem-role">${roleName(m.role)}</span>
                         <span class="mem-since">${date} 加入</span>
                     </div>`;

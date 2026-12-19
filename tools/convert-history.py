@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""把《雨群编年体发展史（青城版）》docx 转成 data/history-volumes.json
+"""把《雨群编年体发展史（青城版 V1.49）》docx 转成数据文件
 
 用法：python3 tools/convert-history.py
 输出：
-  data/history-volumes.json   四卷（content 为全本 HTML）
-  data/history-full.html      调试用，全本拼接预览
+  data/history-volumes.json   四卷对外版（content），不含全本
+  source/history-full-v1.49.json  全本原文（仅供登录后接口使用，不进公开站点）
+  source/history-preview.html     调试用预览
 规则：
   卷首        卷[一二三四]：xxx      -> 卷标题
   章          初代史：/二代史：…     -> h5.history-chapter-title
@@ -20,9 +21,10 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "source" / "雨群史-青城版-V1.48.docx"
+SRC = ROOT / "source" / "雨群史-内参版-V1.49.docx"
 OUT = ROOT / "data" / "history-volumes.json"
-DEBUG = ROOT / "data" / "history-full.html"
+FULL_OUT = ROOT / "source" / "history-full-v1.49.json"
+DEBUG = ROOT / "source" / "history-preview.html"
 
 VOLUME_TITLES = {
     "卷一": "卷一：草创（2022.6-2022.12）",
@@ -66,6 +68,66 @@ def to_public(text: str) -> str:
     for a, b in REWRITES:
         text = text.replace(a, b)
     return text
+
+
+# ─────────────────────────────────────────────
+# V1.49 对外版特殊处理（12·5 长文 + 12·19 声明）
+# 全本（full）逐字保留 docx 原文，不受这里影响。
+# ─────────────────────────────────────────────
+PUBLIC_SKIP_PREFIXES = [
+    "须先讲公道：",
+    "其一，权责倒置。",
+    "其二，规则没有成文。",
+    "其三，议事没有程序。",
+    "其四，管理员没有纪律。",
+    "其五，事实核查为零",
+    "其六，事后无复盘",
+    "其七，监督没有渠道。",
+    "其八，",
+    "其九，历史既视感：",
+    "《雨群史》已经反复证明：",
+]
+
+PUBLIC_584_PREFIX = "5日，青喧账号以传播违法违规信息"
+PUBLIC_584_TEXT = (
+    "5日，青喧账号遭到平台封禁，新雨社枢密院被迫解散，中枢完全瘫痪，初步怀疑与模组更新、文件收拢等有关。"
+    "十五区抵达1000人。二十区抵达600人。晚间，周天子就交易买卖等相关措施召开讨论。"
+    "会议未形成正式决议，也未就资源收拢维护、中枢善后作出安排，讨论中与随后转为多人争执，无果而终。"
+    "此事被青喧视为新雨社管理体系病灶发作得最难看的一次。"
+)
+
+# 中性事实 + 浓缩的一条「批条」
+PUBLIC_INSERT_AFTER_584 = [
+    ("p", "会后复盘指出：天子的风控立场并非全无道理——交易、仿币、诈骗等风险在雨群历史上有前车之鉴；"
+          "青喧本人亦认可「游戏群不是交易群」与「禁止公开交易、私聊风险自担、骚扰即踢、群主裁量」的底线。"),
+    ("p", "但此次管理群议事没有主持、议程、表决、纪要与公告，规则未成文，对「卖币」「卖邮票」「卖片」「诈骗」既无定义也无处罚标准；"
+          "权责倒置，平台追责只追群主，口头支持者无法「负全责」；个别管理员以情绪和威胁代替沟通；事后无复盘、无修复，监督缺少渠道。"),
+    ("p", "青喧认为，问题不在是否严管，而在管理方式：有「青色恐怖」的脾气，没有「青喧秩序」的章法；有屠戮派的焦虑，没有屠戮派的执行力。"),
+    ("batch", "【批条】风控有理，乱咬有过。真正负责不是骂赢，而是把规则、权责、证据与善后落地：禁公开交易、私聊风险自担、骚扰即踢、群主裁量。"),
+]
+
+PUBLIC_596_PREFIX = "所以，青喧最终给出的结论是："
+PUBLIC_596_TEXT = (
+    "青喧同时决定：待本次群史、网站更新完毕，转为挂职（保留常务副总管职务，能管但懒得管），"
+    "不再负责资源收纳、群聊秩序管理与一切统筹善后之责；中枢管理机构枢密院正式解散，靖枢堂正式隐退，十六区封存，"
+    "特区仅挂名保持独立；青城版群史、青式胡说与《君役天下》亦随此终章。"
+)
+
+
+def public_block(kind, text):
+    """返回对外版替换后的 [(kind, text), ...] 列表；空列表表示整段跳过。"""
+    if any(text.startswith(p) for p in PUBLIC_SKIP_PREFIXES):
+        return []
+    out = []
+    if text.startswith(PUBLIC_584_PREFIX):
+        out.append((kind, PUBLIC_584_TEXT))
+        out.extend(PUBLIC_INSERT_AFTER_584)
+        return out
+    if text.startswith(PUBLIC_596_PREFIX):
+        out.append((kind, PUBLIC_596_TEXT))
+        return out
+    out.append((kind, to_public(text)))
+    return out
 
 
 def has_cjk(s: str) -> bool:
@@ -179,46 +241,50 @@ def main():
             i += 1
         volumes[-1]["blocks"].extend(blocks)
 
-    # 生成 HTML
-    out = []
-    for vol in volumes:
-        html = []
+    # 生成 HTML：full 逐字，public 应用对外版规则
+    def render(blocks, public=False):
+        parts = []
         opened = False
-        for kind, text in vol["blocks"]:
-            text = apply_term_fix(text)
-            if kind == "chapter":
-                if opened:
-                    html.append("</div>")
-                html.append(f'<div class="history-chapter"><h5>{esc(text)}</h5>')
-                opened = True
-            elif kind == "period":
-                html.append(f'<h5 class="history-period">{esc(text)}</h5>')
-            elif kind == "month":
-                html.append(f'<div class="history-month">{esc(text)}</div>')
-            elif kind == "comment":
-                html.append(f'<div class="history-comment">{esc(text)}</div>')
-            elif kind == "li":
-                html.append(f'<div class="history-li">· {esc(text)}</div>')
-            elif kind == "end":
-                html.append(f'<div class="history-end">{esc(text)}</div>')
-            else:
-                html.append(f"<p>{esc(text)}</p>")
+        for kind, raw in blocks:
+            seq = public_block(kind, apply_term_fix(raw)) if public else [(kind, apply_term_fix(raw))]
+            for k, text in seq:
+                if k == "chapter":
+                    if opened:
+                        parts.append("</div>")
+                    parts.append(f'<div class="history-chapter"><h5>{esc(text)}</h5>')
+                    opened = True
+                elif k == "period":
+                    parts.append(f'<h5 class="history-period">{esc(text)}</h5>')
+                elif k == "month":
+                    parts.append(f'<div class="history-month">{esc(text)}</div>')
+                elif k == "comment":
+                    parts.append(f'<div class="history-comment">{esc(text)}</div>')
+                elif k == "batch":
+                    parts.append(f'<div class="history-batch">{esc(text)}</div>')
+                elif k == "li":
+                    parts.append(f'<div class="history-li">· {esc(text)}</div>')
+                elif k == "end":
+                    parts.append(f'<div class="history-end">{esc(text)}</div>')
+                else:
+                    parts.append(f"<p>{esc(text)}</p>")
         if opened:
-            html.append("</div>")
-        s = "".join(html).strip()
-        vol["html"] = s
-        vol["chars"] = len(re.sub(r"<[^>]+>", "", s))
+            parts.append("</div>")
+        return "".join(parts).strip()
 
     data = []
-    for v in volumes:
-        pub_html = to_public(v["html"])
+    full_data = []
+    for vol in volumes:
+        pub_html = render(vol["blocks"], public=True)
+        full_html = render(vol["blocks"], public=False)
         data.append({
-            "title": v["title"],
+            "title": vol["title"],
             "content": pub_html,
-            "full": v["html"],
             "chars": len(re.sub(r"<[^>]+>", "", pub_html)),
         })
+        full_data.append({"title": vol["title"], "full": full_html})
+
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    FULL_OUT.write_text(json.dumps(full_data, ensure_ascii=False), encoding="utf-8")
     DEBUG.write_text(
         "<!doctype html><meta charset='utf-8'><title>全本预览</title>"
         "<style>body{max-width:820px;margin:2rem auto;font:15px/1.9 sans-serif}"
@@ -229,6 +295,7 @@ def main():
         + "".join(f"<h2>{esc(d['title'])}</h2>{d['content']}" for d in data),
         encoding="utf-8",
     )
+    print(f"全本原文：{FULL_OUT}（{FULL_OUT.stat().st_size // 1024} KB）")
     for v, d in zip(volumes, data):
         print(f"{d['title']:<34} 字符 {d['chars']:>6}  HTML {len(d['content']):>7}")
     print(f"\n合计字符 {sum(d['chars'] for d in data)}，写入 {OUT}")

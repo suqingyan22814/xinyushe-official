@@ -488,14 +488,14 @@
     --seal-deep: #004a99;
     --seal-light: #4aa5ff;
     --gold: #ff9f0a;
-    --paper: #05070c;
-    --paper-card: rgba(255,255,255,0.055);
-    --ink: #f2f2f7;
-    --ink-secondary: #c7c7cc;
-    --ink-muted: #8e8e93;
-    --border: rgba(255,255,255,0.16);
-    --border-soft: rgba(255,255,255,0.07);
-    --navy: #1c1c1e;
+    --paper: #1f2429;
+    --paper-card: rgba(255,255,255,0.10);
+    --ink: #eef3f8;
+    --ink-secondary: #c3ccd6;
+    --ink-muted: #8b96a3;
+    --border: rgba(255,255,255,0.22);
+    --border-soft: rgba(255,255,255,0.09);
+    --navy: #2d353d;
     --on-accent: #ffffff;
     --on-navy: #f2f2f7;
     --ok: #30d158;
@@ -530,7 +530,7 @@
     --gold-a30: rgba(255,159,10,0.28);
     --navy-shadow: rgba(0,0,0,0.5);
     --subnav-fg: #c7c7cc;
-    --bg-texture: radial-gradient(1100px 760px at 6% 0%, rgba(10,132,255,0.24), transparent 62%),radial-gradient(980px 700px at 94% 2%, rgba(175,82,222,0.18), transparent 60%),radial-gradient(1000px 780px at 44% 100%, rgba(48,209,88,0.12), transparent 62%),radial-gradient(820px 620px at 92% 80%, rgba(255,159,10,0.10), transparent 60%);
+    --bg-texture: radial-gradient(1100px 760px at 6% 0%, rgba(110,160,255,0.16), transparent 64%),radial-gradient(980px 700px at 94% 2%, rgba(140,150,255,0.10), transparent 62%),radial-gradient(1000px 780px at 44% 100%, rgba(80,190,215,0.08), transparent 64%);
     --radius-s: 12px;
     --radius-m: 18px;
     --radius-l: 26px;
@@ -1413,16 +1413,16 @@
 
 /* 深色：烟熏玻璃 */
 :root[data-style="glass"][data-scheme="dark"] .card {
-    background: linear-gradient(155deg, rgba(255,255,255,0.105), rgba(255,255,255,0.015));
+    background: linear-gradient(155deg, rgba(255,255,255,0.135), rgba(255,255,255,0.022));
     box-shadow:
         0 28px 72px -26px rgba(0,0,0,0.75),
         0 8px 24px -14px rgba(0,0,0,0.5),
-        inset 0 1px 0 rgba(255,255,255,0.20);
+        inset 0 1px 0 rgba(255,255,255,0.30);
 }
 :root[data-style="glass"][data-scheme="dark"] .card::before {
     background: linear-gradient(160deg,
-        rgba(255,255,255,0.55), rgba(255,255,255,0.05) 36%,
-        rgba(255,255,255,0.03) 64%, rgba(255,255,255,0.24));
+        rgba(255,255,255,0.72), rgba(255,255,255,0.10) 34%,
+        rgba(255,255,255,0.05) 66%, rgba(255,255,255,0.34));
 }
 :root[data-style="glass"][data-scheme="dark"] .card::after {
     box-shadow:
@@ -1446,7 +1446,7 @@
     pointer-events: none;
 }
 :root[data-style="glass"][data-scheme="dark"] nav {
-    background: linear-gradient(180deg, rgba(255,255,255,0.085), rgba(255,255,255,0.02));
+    background: linear-gradient(180deg, rgba(255,255,255,0.115), rgba(255,255,255,0.030));
     box-shadow: 0 1px 0 rgba(255,255,255,0.10), 0 12px 32px -18px rgba(0,0,0,0.75);
 }
 
@@ -1479,8 +1479,8 @@
 :root[data-style="glass"][data-scheme="dark"] .es-card,
 :root[data-style="glass"][data-scheme="dark"] .event-card,
 :root[data-style="glass"][data-scheme="dark"] .wiki-catalog-item {
-    background: linear-gradient(155deg, rgba(255,255,255,0.095), rgba(255,255,255,0.015));
-    border: 1px solid rgba(255,255,255,0.16);
+    background: linear-gradient(155deg, rgba(255,255,255,0.115), rgba(255,255,255,0.020));
+    border: 1px solid rgba(255,255,255,0.20);
     box-shadow: 0 8px 22px -12px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.14);
 }
 

@@ -1472,3 +1472,12 @@
 @media (hover: none), (max-width: 768px) {
     .edit-link { opacity: .75; }
 }
+
+/* 成员头像图片 */
+img.mem-avatar { object-fit: cover; }
+
+.history-batch { margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--seal); background: var(--seal-a06); font-size: 13px; line-height: 1.9; color: var(--ink); }
+
+.org-node.is-canceled { opacity: .55; border-style: dashed; }
+.org-badge.canceled { color: var(--ink-muted); border-color: var(--ink-muted); }
+.org-legend-swatch.sw-canceled { background: var(--ink-muted); }

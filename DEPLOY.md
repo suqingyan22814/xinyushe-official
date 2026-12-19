@@ -1,6 +1,6 @@
 # 雨群联合社区门户 · 部署与维护说明
 
-> 版本：2026-11-23 重构版（数据截止 2026-11-22，依据《雨群编年体发展史》青城版 V1.48）
+> 版本：2026-12-19（数据截止 2026-12-19 19:20，依据《雨群编年体发展史》青城版 V1.49）
 
 ## 一、站点结构
 
@@ -17,10 +17,10 @@ assets/img/                提取出的两张档案图（原为 base64 内嵌）
 data/*.json                全部数据文件（见下）
 data/data.js               file:// 本地预览降级数据源（由工具生成，勿手改）
 data/archive.json          档案原文（公报 / 群规 / 历史今天 / 新人须知），供主页搜索调用
-source/*.docx              文档源（群史 V1.48、职能概要 2026-11-04），仅供重新生成用
+source/*.docx              文档源（群史 V1.49 内参版、职能概要 2026-11-04），仅供重新生成用
 tools/build-data.sh        由 data/*.json 生成 data/data.js
 tools/build-themes.py      生成 assets/css/themes.css
-tools/convert-history.py   docx → data/history-volumes.json（含对外版 / 全本双版本）
+tools/convert-history.py   docx → data/history-volumes.json（对外版）+ source/history-full-v1.49.json（全本，上传 KV）
 tools/check.py             部署前自检（JSON 合法性 + 资源引用）
 ```
 
@@ -65,9 +65,23 @@ sh tools/build-data.sh      # 重新生成 data/data.js
 群史更新（拿到新版 docx）：
 
 ```sh
-cp 新版群史.docx source/雨群史-青城版-V1.48.docx
+cp 新版群史.docx source/雨群史-内参版-V1.49.docx
 python3 tools/convert-history.py
 sh tools/build-data.sh
+```
+
+> 全本原文不再放进公开的 `data/history-volumes.json`。`convert-history.py` 会生成
+> `source/history-full-v1.49.json`，需上传到 Cloudflare KV（key: `history:full`），
+> 登录成员在史书每卷的「全本原文」标签中通过 `/api/history/full` 读取。
+```
+python3 - <<'PY'
+import json, urllib.request
+CF, AID, NS = "<token>", "<account id>", "<kv namespace id>"
+data = [{"title": v["title"], "full": v["full"]} for v in json.load(open("source/history-full-v1.49.json", encoding="utf-8"))]
+body = json.dumps({"edition": "青城版 V1.49", "volumes": data}).encode()
+req = urllib.request.Request(f"https://api.cloudflare.com/client/v4/accounts/{AID}/storage/kv/namespaces/{NS}/values/history%3Afull", data=body, method="PUT", headers={"Authorization": "Bearer " + CF})
+print(urllib.request.urlopen(req).status)
+PY
 ```
 
 改主题配色：

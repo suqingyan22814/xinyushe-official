@@ -4,13 +4,74 @@
 (function () {
     'use strict';
 
+    /* 全局错误可见化：脚本一报错就直接显示出来，不再静默失败 */
+    (function () {
+        var errLog = [];
+        function showErr(text) {
+            errLog.push(text);
+            var bar = document.getElementById('jsErrorBar');
+            if (!bar) {
+                bar = document.createElement('div');
+                bar.id = 'jsErrorBar';
+                bar.className = 'js-error-bar';
+                bar.innerHTML =
+                    '<div class="js-error-head">' +
+                      '<b>后台出错了</b>' +
+                      '<span class="js-error-hint">把这段复制发给维护者即可定位</span>' +
+                      '<button class="js-error-btn" id="jsErrCopy">复制</button>' +
+                      '<button class="js-error-btn" id="jsErrClose">关闭</button>' +
+                    '</div>' +
+                    '<pre class="js-error-body" id="jsErrBody"></pre>';
+                document.body.appendChild(bar);
+                bar.querySelector('#jsErrClose').onclick = function () { bar.remove(); };
+                bar.querySelector('#jsErrCopy').onclick = function () {
+                    var txt = buildErrReport();
+                    try {
+                        navigator.clipboard.writeText(txt);
+                        bar.querySelector('#jsErrCopy').textContent = '已复制';
+                    } catch (e) {
+                        var ta = document.createElement('textarea');
+                        ta.value = txt; document.body.appendChild(ta); ta.select();
+                        try { document.execCommand('copy'); bar.querySelector('#jsErrCopy').textContent = '已复制'; } catch (e2) {}
+                        ta.remove();
+                    }
+                };
+            }
+            var body = bar.querySelector('#jsErrBody');
+            if (body) body.textContent = errLog.slice(-6).join('\n\n');
+        }
+        function buildErrReport() {
+            var ua = navigator.userAgent || '';
+            return '=== 新雨社后台错误报告 ===\n' +
+                '时间：' + new Date().toLocaleString() + '\n' +
+                '页面：' + location.href + '\n' +
+                '账号：' + ((state && state.user && state.user.username) || '未登录') + '\n' +
+                '设备：' + ua.slice(0, 120) + '\n' +
+                '--- 错误 ---\n' + errLog.join('\n\n');
+        }
+        window.__buildErrReport = buildErrReport;
+        window.addEventListener('error', function (e) {
+            showErr('脚本错误：' + (e.message || '') + '\n' +
+                String(e.filename || '').split('/').pop() + ':' + (e.lineno || '') + ':' + (e.colno || ''));
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+            var r = e.reason;
+            showErr('异步错误：' + (r && r.message ? r.message : String(r)));
+        });
+        window.__showAdminError = showErr;
+    })();
+
     var API = '../api';
     var TOKEN_KEY = 'xinyushe-admin-token';
     var FAIL_KEY = 'xinyushe-admin-fails';
     var FAIL_LIMIT = 5;
     var FILE_LIST = ['site', 'banner', 'news', 'timeline', 'people', 'zones', 'events',
         'mod-list', 'mod-timeline', 'wiki', 'faq', 'history-volumes', 'org',
-        'surveys', 'emergency', 'groups', 'archive'];
+        'surveys', 'emergency', 'groups', 'archive', 'changelog'];
+    /* 角色定义：owner=网站总长 > super=超级管理员 > editor=管理 > viewer=只读 */
+    var ROLE_NAME = { owner: '网站总长', super: '超级管理员', editor: '管理', viewer: '只读' };
+    var ROLE_RANK = { owner: 4, super: 3, editor: 2, viewer: 1 };
+
     var DAILY_ALLOW = ['site', 'news', 'timeline', 'events', 'zones', 'people',
         'surveys', 'faq', 'groups', 'emergency', 'banner', 'mod-list', 'mod-timeline', 'wiki', 'org'];
 
@@ -118,6 +179,13 @@
                     var err = new Error((data && data.error) || ('HTTP ' + r.status));
                     err.status = r.status;
                     err.data = data || {};
+                    if (r.status === 401 && path !== '/login') {
+                        try { localStorage.removeItem(TOKEN_KEY); } catch (e2) {}
+                        state.token = null; state.user = null;
+                        showScreen('loginScreen');
+                        var le = $('loginErr');
+                        if (le) le.textContent = '登录已过期，请重新登录';
+                    }
                     throw err;
                 }
                 return data;
@@ -190,14 +258,26 @@
         $('loginErr').textContent = (reason || '账号或密码不正确') + '（再错 ' + left + ' 次将触发访问核验）';
     }
 
+    var applyAvatarData = '';
+
     function doApply() {
-        var u = $('applyUser').value.trim().toLowerCase();
+        var u = $('applyUser').value.trim();
+        var displayName = $('applyName').value.trim();
         var p = $('applyPass').value;
         var reason = $('applyReason').value.trim();
         if (!u || !p) { $('applyErr').textContent = '账号和密码都要填'; return; }
+        if (!/^[\u4e00-\u9fa5A-Za-z0-9_-]{2,20}$/.test(u)) {
+            $('applyErr').textContent = '账号需 2–20 位，可用中英文、数字、下划线';
+            return;
+        }
+        var pwBad = passwordProblem(p);
+        if (pwBad) { $('applyErr').textContent = pwBad; return; }
         $('applyBtn').disabled = true;
         $('applyErr').textContent = '提交中…';
-        api('/register', { method: 'POST', body: { username: u, password: p, reason: reason } })
+        api('/register', { method: 'POST', body: {
+            username: u, password: p, reason: reason,
+            displayName: displayName, avatar: applyAvatarData
+        } })
             .then(function (r) {
                 $('applyErr').textContent = r.message || '已提交，等待审批';
                 log('提交编辑权限申请：' + u, 'ok');
@@ -208,23 +288,42 @@
     }
 
     function enterApp() {
+        try {
+            enterAppInner();
+        } catch (e) {
+            if (window.__showAdminError) {
+                window.__showAdminError('登录后初始化失败：' + (e && e.message ? e.message : e) +
+                    '\nstate.user = ' + JSON.stringify(state.user));
+            }
+            console.error(e);
+        }
+    }
+
+    function enterAppInner() {
+        if (!state.user || !state.user.role) { showScreen('loginScreen'); return; }
         hide($('loginScreen'), true);
         hide($('applyScreen'), true);
         $('appRoot').classList.remove('hide');
         var u = state.user;
         var badge = $('roleBadge');
-        var label = u.role === 'super' ? '超级管理员' : u.role === 'viewer' ? '只读成员' : '编辑';
-        badge.textContent = label + ' · ' + u.username;
+        var label = ROLE_NAME[u.role] || u.role;
+        badge.textContent = (u.displayName || u.username) + ' · ' + label;
         badge.className = 'role-badge ' + u.role;
-        $('appSub').textContent = u.role === 'super'
-            ? '超级管理员 · 全部数据 + 成员审批'
-            : (u.role === 'viewer' ? '只读成员 · 可查看不可保存' : '编辑 · 日常数据维护');
+        var isStaff = (ROLE_RANK[u.role] || 0) >= 3;
+        $('appSub').textContent = u.role === 'owner'
+            ? '网站总长 · 全部权限，且可以移除任何其他人'
+            : u.role === 'super'
+                ? '超级管理员 · 全部数据 + 管理编辑与只读成员'
+                : (u.role === 'viewer' ? '只读 · 可查看不可保存' : '管理 · 日常数据维护');
         log('登录成功：' + u.username + '（' + label + '）', 'ok');
-        var isSuper = u.role === 'super';
-        hide($('cardCreate'), !isSuper);
-        hide($('cardRequests'), !isSuper);
+        hide($('cardCreate'), !isStaff);
+        hide($('cardRequests'), !isStaff);
         var self = $('selfName');
-        if (self) self.textContent = u.username;
+        if (self) self.textContent = (u.displayName ? u.displayName + '（' + u.username + '）' : u.username);
+        renderMyProfile();
+        applyRoleOptions();
+        loadAdmLogo();
+        hide($('cardLogo'), !isStaff);
         loadFileList();
         openFromQuery();
     }
@@ -259,10 +358,18 @@
         if (!t) return false;
         state.token = t;
         api('/me').then(function (r) {
+            if (!r || !r.user || !r.user.role) throw new Error('会话数据不完整');
             state.user = r.user;
             enterApp();
-        }).catch(function () {
-            try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+        }).catch(function (e) {
+            // 关键：失败必须回到登录页，不能停在半残的界面
+            try { localStorage.removeItem(TOKEN_KEY); } catch (err) {}
+            state.token = null;
+            state.user = null;
+            showScreen('loginScreen');
+            var le = $('loginErr');
+            if (le) le.textContent = '登录已过期，请重新登录';
+            log('会话失效：' + (e && e.message ? e.message : '未知'), 'err');
         });
         return true;
     }
@@ -322,6 +429,7 @@
     }
 
     function setEditor(name, text, note) {
+        closeForm();
         state.current = name;
         state.original = text;
         $('editor').value = text;
@@ -372,6 +480,735 @@
                 log('提交失败：' + e.message, 'err');
             })
             .then(function () { $('btnSave').disabled = false; });
+    }
+
+    /* ---------- 成员行渲染（筛选与全量共用） ---------- */
+    function memberRowHtml(m) {
+        if (!state.user || !state.user.username) return '';
+        var role = ROLE_NAME[m.role] || m.role;
+        var d = new Date(m.joined || Date.now());
+        var date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        var isMe = m.username === state.user.username;
+        var myRank = ROLE_RANK[state.user.role] || 0;
+        var targetRank = ROLE_RANK[m.role] || 0;
+        var canManage = state.user.role === 'owner' ? true : (myRank === 3 ? targetRank <= 2 : false);
+        var acts = '';
+        if (canManage) {
+            acts += '<span class="mem-act" data-u="' + esc(m.username) + '" data-a="profile">改资料</span>' +
+                    '<span class="mem-act" data-u="' + esc(m.username) + '" data-a="reset">改密</span>';
+            if (m.role === 'editor') {
+                acts += '<span class="mem-act" data-u="' + esc(m.username) + '" data-a="scope">授权</span>';
+            }
+            if (!isMe) {
+                acts += '<span class="mem-act" data-u="' + esc(m.username) + '" data-a="disable">停用</span>' +
+                        '<span class="mem-act danger" data-u="' + esc(m.username) + '" data-a="delete">移除</span>';
+            }
+        }
+        if (isMe) acts = '<span class="mem-me">我</span>' + acts;
+        var shown = m.displayName || m.username;
+        var av = m.avatar
+            ? '<img class="mem-ava" src="' + m.avatar + '" alt="">'
+            : '<span class="mem-ava initial">' + esc(shown.slice(0, 1).toUpperCase()) + '</span>';
+        return '<div class="mem-row">' + av + '<b>' + esc(shown) + '</b>' +
+            (m.displayName ? '<em>@' + esc(m.username) + '</em>' : '') +
+            '<em>' + role + '</em><span class="mem-date">' + date + '</span>' + acts + '</div>';
+    }
+
+    function bindMemberActions(box) {
+        box.querySelectorAll('.mem-act').forEach(function (el) {
+            el.addEventListener('click', function () { handleMemberAction(el.dataset.u, el.dataset.a); });
+        });
+    }
+
+    var SCOPE_FILES = [
+        ['news', '公告'], ['timeline', '大事记'], ['events', '事件专题'],
+        ['zones', '分区'], ['people', '人物'], ['surveys', '普查表'],
+        ['faq', '问答'], ['groups', '群入口'], ['wiki', '百科'],
+        ['emergency', '治理看板'], ['site', '站点信息'], ['banner', '横幅'],
+        ['mod-list', 'MOD 清单'], ['mod-timeline', 'MOD 年表'], ['org', '组织架构']
+    ];
+
+    function handleMemberAction(u, a) {
+        if (a === 'scope') {
+            var cur = {};
+            (state.memberList || []).forEach(function (m) { if (m.username === u) cur = m; });
+            var list = (cur.scope || []);
+            var html = '<div class="scope-grid">' + SCOPE_FILES.map(function (f) {
+                var checked = list.indexOf(f[0]) >= 0 ? ' checked' : '';
+                return '<label class="scope-item"><input type="checkbox" value="' + f[0] + '"' + checked + '><span>' + f[1] + '</span></label>';
+            }).join('') + '</div>' +
+            '<p class="adm-note" style="margin-top:8px">不勾选任何一项 = 允许编辑全部日常数据</p>';
+            var mask = document.createElement('div');
+            mask.className = 'xy-dialog-mask';
+            mask.innerHTML = '<div class="xy-dialog"><h3>数据授权 · ' + esc(u) + '</h3>' +
+                '<p>勾选他只能编辑的文件，其他的会变成只读。</p>' + html +
+                '<div class="xy-dialog-btns"><button class="btn" data-act="cancel">取消</button>' +
+                '<button class="btn primary" data-act="ok">保存授权</button></div></div>';
+            document.body.appendChild(mask);
+            mask.querySelector('[data-act="cancel"]').onclick = function () { mask.remove(); };
+            mask.querySelector('[data-act="ok"]').onclick = function () {
+                var picked = [];
+                mask.querySelectorAll('input[type=checkbox]:checked').forEach(function (c) { picked.push(c.value); });
+                api('/admin/scope', { method: 'POST', body: { username: u, scope: picked } })
+                    .then(function (r) {
+                        log(r.message, 'ok');
+                        mask.remove();
+                        dialog({ title: '已保存', body: r.message, okText: '好' });
+                        loadMembers();
+                    })
+                    .catch(function (e) { dialog({ title: '保存失败', body: e.message, okText: '知道了' }); });
+            };
+            return;
+        }
+        if (a === 'profile') {
+            dialog({
+                title: '修改 ' + u + ' 的资料',
+                body: '输入新的显示名称（支持中文，留空则清除）',
+                input: true,
+                placeholder: '例如 青喧（晦雪）',
+                okText: '下一步：换头像'
+            }).then(function (name) {
+                if (name === null) return;
+                var picker = document.createElement('input');
+                picker.type = 'file';
+                picker.accept = 'image/*';
+                picker.onchange = function () {
+                    readImageAsDataURL(picker.files[0], 160).then(function (avatar) {
+                        return api('/admin/profile', { method: 'POST', body: { username: u, displayName: name, avatar: avatar } });
+                    }).then(function (r) {
+                        log(r.message, 'ok'); loadMembers();
+                        dialog({ title: '已更新', body: r.message, okText: '好' });
+                    }).catch(function (e) {
+                        dialog({ title: '更新失败', body: e.message, okText: '知道了' });
+                    });
+                };
+                picker.click();
+            });
+            return;
+        }
+        if (a === 'reset') {
+            dialog({
+                title: '重置密码', body: '给 ' + u + ' 设置一个新密码（至少 6 位）',
+                input: true, placeholder: '输入新密码', okText: '确认重置'
+            }).then(function (np) {
+                if (!np) return;
+                if (np.length < 6) { dialog({ title: '密码太短', body: '至少 6 位', okText: '知道了' }); return; }
+                api('/admin/password', { method: 'POST', body: { username: u, password: np } })
+                    .then(function (r) {
+                        log(r.message, 'ok');
+                        dialog({ title: '已重置', body: '把新密码私下告诉 ' + u + '，让他登录后自己改。', okText: '好' });
+                    })
+                    .catch(function (e) { dialog({ title: '重置失败', body: e.message, okText: '知道了' }); });
+            });
+            return;
+        }
+        var isDelete = a === 'delete';
+        dialog({
+            title: isDelete ? '移除成员' : '停用成员',
+            body: isDelete
+                ? '确定移除 ' + u + ' 吗？账号与记录一并删除，不可恢复。\n如需保留记录，请改用「停用」。'
+                : '确定停用 ' + u + ' 吗？对方会立刻无法登录，数据保留，可随时启用。',
+            okText: isDelete ? '确认移除' : '确认停用',
+            danger: isDelete
+        }).then(function (yes) {
+            if (!yes) return;
+            if (isDelete) {
+                dialog({ title: '再次确认', body: '请输入 DELETE 以确认移除 ' + u, input: true, okText: '确认删除', danger: true })
+                    .then(function (word) {
+                        if (word === null) return;
+                        if (String(word).trim().toUpperCase() !== 'DELETE') {
+                            dialog({ title: '已取消', body: '输入不匹配，未执行删除。', okText: '好' });
+                            return;
+                        }
+                        api('/admin/status', { method: 'POST', body: { username: u, action: a } })
+                            .then(function (r) { log(r.message, 'ok'); loadMembers(); })
+                            .catch(function (e) { dialog({ title: '操作失败', body: e.message, okText: '知道了' }); });
+                    });
+                return;
+            }
+            api('/admin/status', { method: 'POST', body: { username: u, action: a } })
+                .then(function (r) { log(r.message, 'ok'); loadMembers(); })
+                .catch(function (e) { dialog({ title: '操作失败', body: e.message, okText: '知道了' }); });
+        });
+    }
+
+    /* ---------- 登录设备 ---------- */
+    function loadSessions() {
+        var box = $('sessionList');
+        if (!box) return;
+        box.innerHTML = '<p class="adm-note">读取中…</p>';
+        api('/admin/sessions').then(function (r) {
+            var list = r.sessions || [];
+            $('sessionCount').textContent = list.length;
+            if (!list.length) { box.innerHTML = '<p class="adm-note">没有有效会话</p>'; return; }
+            box.innerHTML = list.map(function (s) {
+                var d = new Date(s.lastSeen || s.created || Date.now());
+                var p2 = n => String(n).padStart(2, '0');
+                var when = (d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+                var dev = String(s.ua || '未知设备');
+                var short = dev.length > 40 ? dev.slice(0, 40) + '…' : dev;
+                return '<div class="mem-row"><b>' + esc(s.username) + '</b>' +
+                    '<span class="mem-date">' + esc(s.ip || '无 IP') + ' · ' + esc(short) + '</span>' +
+                    '<em>' + when + '</em>' +
+                    (s.current ? '<span class="mem-me">当前</span>'
+                        : '<span class="mem-act danger" data-tok="' + esc(s.full) + '">下线</span>') +
+                    '</div>';
+            }).join('');
+            box.querySelectorAll('[data-tok]').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    dialog({ title: '下线这台设备？', body: '对方会立即退出登录，需要重新输入密码。', okText: '确认下线', danger: true })
+                        .then(function (yes) {
+                            if (!yes) return;
+                            api('/admin/sessions/revoke', { method: 'POST', body: { token: el.dataset.tok } })
+                                .then(function (r) { log(r.message, 'ok'); loadSessions(); })
+                                .catch(function (e) { dialog({ title: '操作失败', body: e.message, okText: '知道了' }); });
+                        });
+                });
+            });
+        }).catch(function (e) {
+            box.innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
+        });
+    }
+
+    /* ---------- 回收站 ---------- */
+    function loadTrash() {
+        var box = $('trashList');
+        if (!box) return;
+        box.innerHTML = '<p class="adm-note">读取中…</p>';
+        api('/admin/users').then(function (r) {
+            var list = (r.users || []).filter(function (u) { return u.status === 'deleted'; });
+            $('trashCount').textContent = list.length;
+            if (!list.length) { box.innerHTML = '<p class="adm-note">回收站是空的</p>'; return; }
+            box.innerHTML = list.map(function (u) {
+                var d = new Date(u.deletedAt || Date.now());
+                var p2 = n => String(n).padStart(2, '0');
+                var when = (d.getMonth() + 1) + '-' + p2(d.getDate());
+                var left = Math.max(0, 30 - Math.floor((Date.now() - (u.deletedAt || Date.now())) / 86400000));
+                return '<div class="mem-row"><b>' + esc(u.displayName || u.username) + '</b>' +
+                    '<em>@' + esc(u.username) + '</em>' +
+                    '<span class="mem-date">' + when + ' 删除 · 还剩 ' + left + ' 天</span>' +
+                    '<span class="mem-act ok" data-restore="' + esc(u.username) + '">恢复</span></div>';
+            }).join('');
+            box.querySelectorAll('[data-restore]').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    api('/admin/status', { method: 'POST', body: { username: el.dataset.restore, action: 'restore' } })
+                        .then(function (r) { log(r.message, 'ok'); loadTrash(); loadMembers(); })
+                        .catch(function (e) { dialog({ title: '恢复失败', body: e.message, okText: '知道了' }); });
+                });
+            });
+        }).catch(function (e) {
+            box.innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
+        });
+    }
+
+    /* ---------- 更新日志 ---------- */
+    function loadChangelog() {
+        var box = $('changelogList');
+        if (!box) return;
+        box.innerHTML = '<p class="adm-note">读取中…</p>';
+        api('/data/changelog.json').then(function (r) {
+            var d = null;
+            try { d = JSON.parse(r.text || '{}'); } catch (e) {}
+            var entries = (d && d.entries) || [];
+            $('changelogCount').textContent = entries.length;
+            if (!entries.length) { box.innerHTML = '<p class="adm-note">暂无记录</p>'; return; }
+            box.innerHTML = entries.map(function (e, i) {
+                return '<details class="chg-entry"' + (i === 0 ? ' open' : '') + '>' +
+                    '<summary><b>' + esc(e.version || '') + '</b>' +
+                    '<span class="chg-date">' + esc(e.date || '') + '</span>' +
+                    '<em class="chg-scope">' + esc(e.scope || '') + '</em>' +
+                    '<span class="chg-title">' + esc(e.title || '') + '</span></summary>' +
+                    '<ul>' + (e.items || []).map(function (it) { return '<li>' + esc(it) + '</li>'; }).join('') + '</ul>' +
+                    '</details>';
+            }).join('');
+        }).catch(function (e) {
+            box.innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
+        });
+    }
+
+    /* ---------- 审计日志 ---------- */
+    function loadAudit() {
+        var box = $('auditList');
+        if (!box) return;
+        box.innerHTML = '<p class="adm-note">读取中…</p>';
+        api('/admin/audit?limit=60').then(function (r) {
+            var logs = r.logs || [];
+            $('auditCount').textContent = logs.length;
+            if (!logs.length) { box.innerHTML = '<p class="adm-note">暂无记录</p>'; return; }
+            box.innerHTML = logs.map(function (x) {
+                var d = new Date(x.at);
+                var p2 = n => String(n).padStart(2, '0');
+                var when = (d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+                return '<div class="mem-row"><b>' + esc(x.actor) + '</b>' +
+                    '<span class="mem-date">' + esc(x.action) + (x.detail ? ' · ' + esc(x.detail) : '') + '</span>' +
+                    '<em>' + when + '</em></div>';
+            }).join('');
+        }).catch(function (e) {
+            box.innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
+        });
+    }
+
+    /* ---------- 成员搜索与筛选 ---------- */
+    function applyMemberFilter() {
+        var box = $('userList');
+        if (!box) return;
+        var kw = ($('memSearch') && $('memSearch').value || '').trim().toLowerCase();
+        var role = $('memFilter') && $('memFilter').value || '';
+        var list = (state.memberList || []).filter(function (m) {
+            if (role && m.role !== role) return false;
+            if (!kw) return true;
+            var hay = ((m.username || '') + ' ' + (m.displayName || '')).toLowerCase();
+            return hay.indexOf(kw) >= 0;
+        });
+        var rows = box.querySelectorAll('.mem-row');
+        // 重新渲染过滤结果
+        var html = list.map(function (m) { return memberRowHtml(m); }).join('');
+        if (!rows.length || true) {
+            box.innerHTML = html || '<p class="adm-note">没有符合条件的成员</p>';
+            bindMemberActions(box);
+        }
+        var cnt = $('userCount');
+        if (cnt) cnt.textContent = (state.memberList || []).length + (list.length !== (state.memberList || []).length ? ' / ' + list.length : '');
+    }
+
+    function exportMembers() {
+        var list = state.memberList || [];
+        if (!list.length) { dialog({ title: '没有可导出的成员', okText: '好' }); return; }
+        var head = ['账号', '显示名', '角色', '加入时间', '备注'];
+        var lines = [head.join(',')];
+        list.forEach(function (m) {
+            var d = new Date(m.joined || Date.now());
+            var date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+            lines.push([m.username, m.displayName || '', ROLE_NAME[m.role] || m.role, date, (m.note || '').replace(/,/g, '；')].join(','));
+        });
+        var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = '新雨社成员名单.csv';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+        log('已导出成员名单（' + list.length + ' 人）', 'ok');
+    }
+
+    /* ---------- 图片压缩（前端统一处理，避免上传大文件） ---------- */
+    function readImageAsDataURL(file, size) {
+        return new Promise(function (resolve, reject) {
+            if (!file) return resolve('');
+            var fr = new FileReader();
+            fr.onload = function () {
+                var img = new Image();
+                img.onload = function () {
+                    var s = Math.min(img.width, img.height);
+                    var canvas = document.createElement('canvas');
+                    canvas.width = size; canvas.height = size;
+                    var ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
+                    resolve(canvas.toDataURL('image/webp', 0.85));
+                };
+                img.onerror = function () { reject(new Error('图片读取失败')); };
+                img.src = fr.result;
+            };
+            fr.onerror = function () { reject(new Error('文件读取失败')); };
+            fr.readAsDataURL(file);
+        });
+    }
+
+    function renderMyProfile() {
+        if (!state.user) return;
+        var name = state.user.displayName || state.user.username;
+        var hint = $('profileHint');
+        if (hint) { hint.textContent = '当前：' + name + (state.user.avatar ? '（已设头像）' : '（未设头像）'); hint.className = 'adm-hint'; }
+        $('myName').value = state.user.displayName || '';
+        var av = $('myAvatar');
+        if (state.user.avatar) {
+            av.innerHTML = '<img src="' + state.user.avatar + '" alt="">';
+        } else {
+            av.textContent = name.slice(0, 1).toUpperCase();
+        }
+    }
+
+    function doSaveProfile() {
+        var name = $('myName').value.trim();
+        var file = $('myAvatarFile').files[0];
+        $('profileHint').textContent = '保存中…';
+        var p = file ? readImageAsDataURL(file, 160) : Promise.resolve(state.user.avatar || '');
+        p.then(function (avatar) {
+            return api('/me/profile', { method: 'PUT', body: { displayName: name, avatar: avatar } });
+        }).then(function (r) {
+            state.user = r.user;
+            renderMyProfile();
+        applyRoleOptions();
+        loadAdmLogo();
+            $('myAvatarFile').value = '';
+            $('profileHint').textContent = '已保存';
+            log('资料已更新：' + (name || state.user.username), 'ok');
+            loadMembers();
+        }).catch(function (e) {
+            $('profileHint').textContent = e.message;
+        });
+    }
+
+    function applyAdmLogo(data) {
+        var el = $('admLogo');
+        if (!el) return;
+        if (data) {
+            el.innerHTML = '<img src="' + data + '" alt="logo">';
+            el.classList.add('has-img');
+        } else {
+            el.textContent = '雨';
+            el.classList.remove('has-img');
+        }
+        var prev = $('logoPreview');
+        if (prev) prev.innerHTML = data ? '<img src="' + data + '" alt="">' : '雨';
+    }
+
+    function loadAdmLogo() {
+        var cached = null;
+        try { cached = localStorage.getItem('xinyushe-adm-logo'); } catch (e) {}
+        if (cached) applyAdmLogo(cached);
+        api('/admin/logo').then(function (r) {
+            if (r && r.data) {
+                applyAdmLogo(r.data);
+                try { localStorage.setItem('xinyushe-adm-logo', r.data); } catch (e) {}
+            }
+        }).catch(function () {});
+    }
+
+    function doSaveLogo() {
+        var file = $('logoFile').files[0];
+        if (!file) { $('logoHint').textContent = '请先选择图片'; return; }
+        $('logoHint').textContent = '上传中…';
+        readImageAsDataURL(file, 128).then(function (data) {
+            return api('/admin/logo', { method: 'PUT', body: { data: data } });
+        }).then(function (r) {
+            var data2 = r.data || '';
+            applyAdmLogo(data2);
+            try { localStorage.setItem('xinyushe-adm-logo', data2); } catch (e) {}
+            var t = new Date();
+            var hhmm = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+            $('logoHint').textContent = '✓ 已更新 · ' + hhmm;
+            $('logoHint').className = 'adm-hint ok';
+            $('logoFile').value = '';
+            log('后台图标已更新', 'ok');
+        }).catch(function (e) {
+            $('logoHint').textContent = '✗ ' + e.message;
+            $('logoHint').className = 'adm-hint err';
+        });
+    }
+
+    function doResetLogo() {
+        api('/admin/logo', { method: 'PUT', body: { data: '' } })
+            .then(function () {
+                applyAdmLogo('');
+                try { localStorage.removeItem('xinyushe-adm-logo'); } catch (e) {}
+                $('logoHint').textContent = '已恢复为「雨」字';
+                $('logoHint').className = 'adm-hint ok';
+            })
+            .catch(function (e) { $('logoHint').textContent = e.message; });
+    }
+
+    /* ---------- 表单视图（数组类数据：公告 / 大事记 / 事件） ---------- */
+    var FORM_KINDS = {
+        news: { label: '公告', type: 'list', fields: [['date', '日期', 'date'], ['name', '标题', 'text']] },
+        timeline: { label: '大事记', type: 'list', fields: [['date', '时期', 'text'], ['content', '内容', 'textarea']] },
+        'mod-timeline': { label: 'MOD 年表', type: 'list', fields: [['date', '时间', 'text'], ['name', '项目', 'text']] },
+        surveys: { label: '普查表', type: 'table' },
+        site: {
+            label: '站点信息', type: 'kv',
+            fields: [
+                ['scrollNotice', '顶部滚动公告', 'textarea'],
+                ['totalMembers', '全域在册人数', 'text'],
+                ['recordNumber', '备案号', 'text'],
+                ['chiefManager', '全域总负责人', 'text'],
+                ['actingLeader', '代总群主', 'text'],
+                ['compilers', '档案编纂', 'text'],
+                ['references', '参考资料', 'textarea'],
+                ['maintainer', '技术维护', 'text'],
+                ['copyright', '版权所有', 'text']
+            ]
+        },
+        people: {
+            label: '人物', type: 'object', keyLabel: 'ID',
+            fields: [['name', '姓名', 'text'], ['post', '头衔', 'text']],
+            extra: ['text'],
+            avatar: 'img'
+        },
+        zones: {
+            label: '分区', type: 'object',
+            keyLabel: '区号',
+            fields: [['name', '名称', 'text'], ['desc', '规模与定位', 'text'], ['status', '状态', 'select']],
+            statusOptions: [['open', '正常开放'], ['disabled', '长眠/停用'], ['canceled', '已撤编/封存'], ['paralyzed', '瘫痪']],
+            extra: ['detail']
+        }
+    };
+
+    function toggleForm() {
+        var box = $('formBox');
+        if (!box.classList.contains('hide')) { closeForm(); return; }
+        if (!state.current) { msg('先选择文件', 'err'); return; }
+        var key = state.current.replace(/\.json$/, '');
+        if (!FORM_KINDS[key]) { msg('该文件暂不支持表单视图，请用 JSON 编辑', 'err'); return; }
+        renderForm(key);
+    }
+
+    function closeForm() {
+        $('formBox').classList.add('hide');
+        $('btnFormToggle').classList.remove('active');
+        state.formKey = null;
+        state.formKind = null;
+    }
+
+    function renderForm(key) {
+        var kind = FORM_KINDS[key];
+        var data;
+        try { data = JSON.parse($('editor').value); } catch (e) { msg('JSON 有语法错误，无法切换表单', 'err'); return; }
+        state.formKey = key;
+        state.formKind = kind;
+        $('formBox').classList.remove('hide');
+        $('btnFormToggle').classList.add('active');
+        if (kind.type === 'table') {
+            if (!data || !Array.isArray(data.rows)) { msg('数据结构不符合普查表格式', 'err'); closeForm(); return; }
+            state.formObj = JSON.parse(JSON.stringify(data));
+            $('formTitle').textContent = kind.label + ' · 共 ' + state.formObj.rows.length + ' 次';
+            $('btnFormAdd').style.display = '';
+            drawSurveyTable();
+            return;
+        }
+        if (kind.type === 'kv') {
+            state.formObj = JSON.parse(JSON.stringify(data));
+            $('formTitle').textContent = kind.label + ' · 顶部公告、人数、备案与版权';
+            $('btnFormAdd').style.display = 'none';
+            drawKvForm();
+            return;
+        }
+        if (kind.type === 'object') {
+            if (Array.isArray(data)) { msg('数据结构不是对象，无法用这个表单', 'err'); closeForm(); return; }
+            state.formObj = JSON.parse(JSON.stringify(data));
+            $('formTitle').textContent = kind.label + ' · 共 ' + Object.keys(state.formObj).length + ' 项';
+            $('btnFormAdd').style.display = 'none';
+            drawObjectRows();
+            return;
+        }
+        if (!Array.isArray(data)) { msg('数据结构不是数组，无法用表单', 'err'); closeForm(); return; }
+        state.formData = JSON.parse(JSON.stringify(data));
+        $('formTitle').textContent = kind.label + ' · 共 ' + state.formData.length + ' 条（新在上）';
+        $('btnFormAdd').style.display = '';
+        $('btnFormAdd').style.display = '';
+        drawFormRows();
+    }
+
+    // 普查表：表格编辑
+    function drawSurveyTable() {
+        var d = state.formObj;
+        var list = $('formList');
+        var heads = d.headers || ['日期', '主编区合计', '全群系在册', '备注'];
+        var rows = d.rows || [];
+        var html = '<div class="sv-form"><table class="sv-form-table"><thead><tr>' +
+            heads.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') +
+            '<th></th></tr></thead><tbody>' +
+            rows.map(function (r, i) {
+                return '<tr>' + heads.map(function (_, j) {
+                    return '<td><input data-i="' + i + '" data-j="' + j + '" value="' + esc(r[j] == null ? '' : r[j]) + '"></td>';
+                }).join('') + '<td><button class="form-del" data-del="' + i + '">✕</button></td></tr>';
+            }).join('') + '</tbody></table></div>';
+        list.innerHTML = html;
+
+        list.querySelectorAll('input').forEach(function (el) {
+            el.addEventListener('input', function () {
+                var i = +el.dataset.i, j = +el.dataset.j;
+                state.formObj.rows[i][j] = el.value;
+                syncObjToJson();
+            });
+        });
+        list.querySelectorAll('[data-del]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var i = +btn.dataset.del;
+                dialog({ title: '删除这一次普查？', body: (state.formObj.rows[i] || []).join(' · '), okText: '删除', danger: true })
+                    .then(function (yes) {
+                        if (!yes) return;
+                        state.formObj.rows.splice(i, 1);
+                        $('formTitle').textContent = '普查表 · 共 ' + state.formObj.rows.length + ' 次';
+                        drawSurveyTable();
+                        syncObjToJson();
+                    });
+            });
+        });
+    }
+
+    function addSurveyRow() {
+        if (!state.formObj || !state.formObj.rows) return;
+        var cols = (state.formObj.headers || []).length || 4;
+        var row = new Array(cols).fill('');
+        row[0] = new Date().toISOString().slice(0, 10);
+        state.formObj.rows.push(row);
+        $('formTitle').textContent = '普查表 · 共 ' + state.formObj.rows.length + ' 次';
+        drawSurveyTable();
+        syncObjToJson();
+    }
+
+    // 站点信息：键值表单
+    function drawKvForm() {
+        var kind = state.formKind;
+        var list = $('formList');
+        list.innerHTML = kind.fields.map(function (f) {
+            var key = f[0], label = f[1], type = f[2];
+            var val = state.formObj[key] == null ? '' : String(state.formObj[key]);
+            if (type === 'textarea') {
+                return '<div class="form-row"><div class="form-cell">' +
+                    '<label class="frow"><span>' + label + '</span>' +
+                    '<textarea rows="3" data-k="' + key + '">' + esc(val) + '</textarea></label></div></div>';
+            }
+            return '<div class="form-row"><div class="form-cell">' +
+                '<label class="frow"><span>' + label + '</span>' +
+                '<input data-k="' + key + '" value="' + esc(val) + '"></label></div></div>';
+        }).join('');
+        list.querySelectorAll('input,textarea').forEach(function (el) {
+            el.addEventListener('input', function () {
+                state.formObj[el.dataset.k] = el.value;
+                syncObjToJson();
+            });
+        });
+    }
+
+    // 对象类表单：分区（每行一个区）
+    function drawObjectRows() {
+        var kind = state.formKind;
+        var obj = state.formObj;
+        var list = $('formList');
+        var keys = Object.keys(obj);
+        if (!keys.length) { list.innerHTML = '<p class="adm-note">没有条目</p>'; return; }
+        list.innerHTML = keys.map(function (k) {
+            var row = obj[k] || {};
+            var cells = kind.fields.map(function (f) {
+                var name = f[0], label = f[1], type = f[2];
+                var val = String(row[name] == null ? '' : row[name]).replace(/"/g, '&quot;');
+                if (type === 'select') {
+                    var opts = (kind.statusOptions || []).map(function (o) {
+                        return '<option value="' + o[0] + '"' + (row[name] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+                    }).join('');
+                    return '<label class="frow"><span>' + label + '</span><select data-k="' + esc(k) + '" data-f="' + name + '">' + opts + '</select></label>';
+                }
+                return '<label class="frow"><span>' + label + '</span><input data-k="' + esc(k) + '" data-f="' + name + '" value="' + esc(val) + '"></label>';
+            }).join('');
+            var extraLabel = state.formKind === FORM_KINDS.people ? '履历' : '详情';
+            var extraBtn = (kind.extra || []).length
+                ? '<button class="form-del" data-detail="' + esc(k) + '" title="编辑' + extraLabel + '">' + extraLabel + '</button>' : '';
+            var ava = '';
+            if (kind.avatar && row[kind.avatar]) {
+                ava = '<img class="form-ava" src="../' + esc(row[kind.avatar]) + '" alt="" onerror="this.style.visibility=\'hidden\'">';
+            } else if (kind.avatar) {
+                ava = '<span class="form-ava blank">' + esc(String(row.name || k).slice(0, 1)) + '</span>';
+            }
+            return '<div class="form-row">' + ava + '<div class="form-idx">' + esc(k) + '</div><div class="form-cell">' + cells + '</div>' + extraBtn + '</div>';
+        }).join('');
+
+        list.querySelectorAll('input,select').forEach(function (el) {
+            var h = function () {
+                var k = el.dataset.k, f = el.dataset.f;
+                if (!state.formObj[k]) return;
+                state.formObj[k][f] = el.value;
+                syncObjToJson();
+            };
+            el.addEventListener('input', h);
+            el.addEventListener('change', h);
+        });
+        list.querySelectorAll('[data-detail]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var k = btn.dataset.detail;
+                var fname = (state.formKind.extra || ['detail'])[0];
+                var cur = state.formObj[k] && state.formObj[k][fname] || '';
+                var box = document.createElement('div');
+                box.className = 'form-detail';
+                box.innerHTML = '<label class="frow"><span>详情</span><textarea rows="8">' + esc(cur) + '</textarea></label>' +
+                    '<div class="form-detail-btns"><button class="btn small" data-act="cancel">取消</button>' +
+                    '<button class="btn small primary" data-act="ok">应用</button></div>';
+                btn.parentNode.appendChild(box);
+                var ta = box.querySelector('textarea');
+                ta.focus();
+                box.querySelector('[data-act="cancel"]').onclick = function () { box.remove(); };
+                box.querySelector('[data-act="ok"]').onclick = function () {
+                    state.formObj[k][fname] = ta.value;
+                    syncObjToJson();
+                    box.remove();
+                    msg('详情已修改，记得保存', 'warn');
+                };
+            });
+        });
+    }
+
+    function syncObjToJson() {
+        $('editor').value = JSON.stringify(state.formObj, null, 2);
+        msg('表单已同步到 JSON，记得保存', 'warn');
+    }
+
+    function drawFormRows() {
+        var kind = FORM_KINDS[state.formKey];
+        var list = $('formList');
+        if (!state.formData.length) {
+            list.innerHTML = '<p class="adm-note">还没有条目，点右上角新增</p>';
+            return;
+        }
+        list.innerHTML = state.formData.map(function (row, i) {
+            var cells = kind.fields.map(function (f) {
+                var name = f[0], label = f[1], type = f[2];
+                var val = String(row[name] == null ? '' : row[name]).replace(/"/g, '&quot;');
+                if (type === 'textarea') {
+                    return '<label class="frow"><span>' + label + '</span><textarea data-i="' + i + '" data-f="' + name + '" rows="2">' + esc(val) + '</textarea></label>';
+                }
+                if (type === 'date') {
+                    return '<label class="frow date"><span>' + label + '</span><input type="date" data-i="' + i + '" data-f="' + name + '" value="' + esc(val) + '"></label>';
+                }
+                return '<label class="frow"><span>' + label + '</span><input data-i="' + i + '" data-f="' + name + '" value="' + esc(val) + '"></label>';
+            }).join('');
+            return '<div class="form-row"><div class="form-idx">' + (i + 1) + '</div><div class="form-cell">' + cells + '</div>' +
+                '<button class="form-del" data-i="' + i + '" title="删除这条">✕</button></div>';
+        }).join('');
+
+        list.querySelectorAll('input,textarea').forEach(function (el) {
+            el.addEventListener('input', function () {
+                var i = +el.dataset.i, f = el.dataset.f;
+                state.formData[i][f] = el.value;
+                syncFormToJson();
+            });
+        });
+        list.querySelectorAll('.form-del').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var i = +btn.dataset.i;
+                var t = state.formData[i][kind.fields[1][0]] || '';
+                dialog({ title: '删除这一条？', body: String(t).slice(0, 40), okText: '删除', danger: true })
+                    .then(function (yes) {
+                        if (!yes) return;
+                        state.formData.splice(i, 1);
+                        $('formTitle').textContent = kind.label + ' · 共 ' + state.formData.length + ' 条（新在上）';
+                        drawFormRows();
+                        syncFormToJson();
+                    });
+            });
+        });
+    }
+
+    function syncFormToJson() {
+        // 按日期倒序，新的在上
+        state.formData.sort(function (a, b) {
+            return String(b[FORM_KINDS[state.formKey].fields[0][0]] || '').localeCompare(String(a[FORM_KINDS[state.formKey].fields[0][0]] || ''));
+        });
+        $('editor').value = JSON.stringify(state.formData, null, 2);
+        msg('表单已同步到 JSON，记得保存', 'warn');
+    }
+
+    function addFormRow() {
+        var kind = FORM_KINDS[state.formKey];
+        if (kind.type === 'table') { addSurveyRow(); return; }
+        var row = {};
+        kind.fields.forEach(function (f) {
+            row[f[0]] = f[2] === 'date' ? new Date().toISOString().slice(0, 10) : '';
+        });
+        state.formData.unshift(row);
+        $('formTitle').textContent = kind.label + ' · 共 ' + state.formData.length + ' 条（新在上）';
+        drawFormRows();
+        syncFormToJson();
+        var first = $('formList').querySelector('input,textarea');
+        if (first) first.focus();
     }
 
     /* ---------- 历史版本 ---------- */
@@ -466,106 +1303,140 @@
 
     /* ---------- 成员管理 ---------- */
     function loadMembers() {
-        var isSuper = state.user && state.user.role === 'super';
-        api('/members').then(function (r) {
-            var list = r.members || [];
-            var box = $('userList');
-            $('userCount').textContent = list.length;
-            box.innerHTML = list.map(function (m) {
-                var role = m.role === 'super' ? '超管' : m.role === 'viewer' ? '只读' : '编辑';
-                var d = new Date(m.joined || Date.now());
-                var date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-                var isMe = m.username === state.user.username;
-                var acts = '';
-                if (isSuper) {
-                    acts += '<span class="mem-act" data-u="' + esc(m.username) + '" data-a="reset">改密</span>';
-                    if (!isMe) {
-                        acts += '<span class="mem-act" data-u="' + esc(m.username) + '" data-a="disable">停用</span>' +
-                                '<span class="mem-act danger" data-u="' + esc(m.username) + '" data-a="delete">删除</span>';
-                    }
-                }
-                if (isMe) acts = '<span class="mem-me">我</span>' + acts;
-                return '<div class="mem-row"><b>' + esc(m.username) + '</b>' +
-                    '<em>' + role + '</em><span class="mem-date">' + date + '</span>' + acts + '</div>';
-            }).join('') || '<p class="adm-note">还没有成员</p>';
-            box.querySelectorAll('.mem-act').forEach(function (el) {
-                el.addEventListener('click', function () {
-                    var u = el.dataset.u, a = el.dataset.a;
-                    if (a === 'reset') {
-                        dialog({
-                            title: '重置密码',
-                            body: '给 ' + u + ' 设置一个新密码（至少 6 位）',
-                            input: true,
-                            placeholder: '输入新密码',
-                            okText: '确认重置'
-                        }).then(function (np) {
-                            if (!np) return;
-                            if (np.length < 6) { dialog({ title: '密码太短', body: '至少 6 位', okText: '知道了' }); return; }
-                            api('/admin/password', { method: 'POST', body: { username: u, password: np } })
-                                .then(function (r) {
-                                    log(r.message, 'ok');
-                                    dialog({ title: '已重置', body: '把新密码私下告诉 ' + u + '，让他登录后自己改。', okText: '好' });
-                                })
-                                .catch(function (e) { dialog({ title: '重置失败', body: e.message, okText: '知道了' }); });
-                        });
-                        return;
-                    }
-                    var isDelete = a === 'delete';
-                    dialog({
-                        title: isDelete ? '删除成员' : '停用成员',
-                        body: isDelete
-                            ? '确定删除 ' + u + ' 吗？账号与记录一并移除，不可恢复。'
-                            : '确定停用 ' + u + ' 吗？对方会立刻无法登录，数据保留，可随时启用。',
-                        okText: isDelete ? '确认删除' : '确认停用',
-                        danger: isDelete
-                    }).then(function (yes) {
-                        if (!yes) return;
-                        api('/admin/status', { method: 'POST', body: { username: u, action: a } })
-                            .then(function (r) { log(r.message, 'ok'); loadMembers(); })
-                            .catch(function (e) { dialog({ title: '操作失败', body: e.message, okText: '知道了' }); });
-                    });
-                });
-            });
-        }).catch(function (e) { log('读取成员失败：' + e.message, 'err'); });
+        if (!state.user || !state.user.role) {
+            $('userList').innerHTML = '<p class="adm-note">请先登录</p>';
+            return;
+        }
+        var myRole = state.user.role;
+        var isStaff = (ROLE_RANK[myRole] || 0) >= 3;
 
-        if (!isSuper) return;
+        api('/members').then(function (r) {
+            state.memberList = r.members || [];
+            $('userCount').textContent = state.memberList.length;
+            var box = $('userList');
+            box.innerHTML = state.memberList.map(memberRowHtml).join('') || '<p class="adm-note">还没有成员</p>';
+            bindMemberActions(box);
+            applyMemberFilter();
+        }).catch(function (e) {
+            log('读取成员失败：' + e.message, 'err');
+            $('userList').innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
+        });
+
+        var reqBox = $('reqList');
+        if (!isStaff) {
+            reqBox.innerHTML = '<p class="adm-note">需要超级管理员及以上权限</p>';
+            $('reqCount').textContent = '—';
+            return;
+        }
+        reqBox.innerHTML = '<p class="adm-note">读取中…</p>';
         api('/admin/requests').then(function (r) {
             state.requests = r.requests || [];
             $('reqCount').textContent = state.requests.length;
-            var box = $('reqList');
-            box.innerHTML = state.requests.map(function (q) {
+            if (!state.requests.length) {
+                reqBox.innerHTML = '<p class="adm-note">暂无待审批申请</p>';
+                return;
+            }
+            reqBox.innerHTML = state.requests.map(function (q) {
                 return '<div class="mem-row"><b>' + esc(q.username) + '</b>' +
                     '<span class="mem-date">' + esc(q.reason || '未填写理由') + '</span>' +
                     '<span class="mem-act ok" data-u="' + esc(q.username) + '" data-a="approve">批准</span>' +
                     '<span class="mem-act danger" data-u="' + esc(q.username) + '" data-a="reject">拒绝</span></div>';
-            }).join('') || '<p class="adm-note">没有待审批的申请</p>';
-            box.querySelectorAll('.mem-act').forEach(function (el) {
+            }).join('');
+            reqBox.querySelectorAll('.mem-act').forEach(function (el) {
                 el.addEventListener('click', function () {
                     api('/admin/approve', { method: 'POST', body: { username: el.dataset.u, action: el.dataset.a } })
-                        .then(function (r) { log(r.message, 'ok'); loadMembers(); })
-                        .catch(function (e) { alert(e.message); });
+                        .then(function (r) {
+                            dialog({ title: '已处理', body: r.message, okText: '好' });
+                            loadMembers();
+                        })
+                        .catch(function (e) { dialog({ title: '操作失败', body: e.message, okText: '知道了' }); });
                 });
             });
-        }).catch(function (e) { log('读取申请失败：' + e.message, 'err'); });
+        }).catch(function (e) {
+            log('读取申请失败：' + e.message, 'err');
+            reqBox.innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
+        });
     }
 
+
     function doSelfPassword() {
+        var oldP = $('selfOldPass').value;
         var p = $('selfPass').value;
-        if (!p || p.length < 6) { $('selfHint').textContent = '密码至少 6 位'; return; }
-        $('selfHint').textContent = '修改中…';
-        api('/admin/password', { method: 'POST', body: { username: state.user.username, password: p } })
+        var p2 = $('selfPass2').value;
+        var hint = $('selfHint');
+        if (!oldP) { hint.textContent = '请输入原密码'; hint.className = 'adm-hint err'; return; }
+        var pw2 = passwordProblem(p);
+        if (pw2) { hint.textContent = pw2; hint.className = 'adm-hint err'; return; }
+        if (p !== p2) { hint.textContent = '两次输入的新密码不一致'; hint.className = 'adm-hint err'; return; }
+        if (p === oldP) { hint.textContent = '新密码不能与原密码相同'; hint.className = 'adm-hint err'; return; }
+        hint.textContent = '修改中…'; hint.className = 'adm-hint';
+        api('/admin/password', { method: 'POST', body: { username: state.user.username, password: p, oldPassword: oldP } })
             .then(function (r) {
-                $('selfHint').textContent = '已修改，下次用新密码登录';
-                $('selfPass').value = '';
+                hint.textContent = '✓ 已修改，下次请用新密码登录';
+                hint.className = 'adm-hint ok';
+                $('selfOldPass').value = ''; $('selfPass').value = ''; $('selfPass2').value = '';
                 log('修改了自己的密码', 'ok');
             })
-            .catch(function (e) { $('selfHint').textContent = e.message; });
+            .catch(function (e) { hint.textContent = '✗ ' + e.message; hint.className = 'adm-hint err'; });
+    }
+
+    function applyRoleOptions() {
+        var sel = $('newRole');
+        if (!sel) return;
+        var myRank = ROLE_RANK[state.user.role] || 0;
+        Array.prototype.forEach.call(sel.options, function (op) {
+            var r = ROLE_RANK[op.value] || 0;
+            op.disabled = state.user.role === 'owner' ? op.value === 'owner' : r >= 3;
+        });
+        if (state.user.role === 'super' && ROLE_RANK[sel.value] >= 3) sel.value = 'editor';
+    }
+
+    function passwordProblem(pw) {
+        var p = String(pw || '');
+        if (p.length < 8) return '密码至少 8 位';
+        if (p.length > 64) return '密码太长（上限 64 位）';
+        var kinds = 0;
+        if (/[a-z]/.test(p)) kinds++;
+        if (/[A-Z]/.test(p)) kinds++;
+        if (/[0-9]/.test(p)) kinds++;
+        if (/[^A-Za-z0-9]/.test(p)) kinds++;
+        if (kinds < 3) return '密码需包含大小写字母、数字、符号中至少三类';
+        if (/^(.)\1+$/.test(p)) return '密码不能是同一个字符重复';
+        return null;
+    }
+
+    function genPassword() {
+        var lower = 'abcdefghijkmnpqrstuvwxyz';
+        var upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+        var digit = '23456789';
+        var sym = '!@#$%&*?';
+        var all = lower + upper + digit + sym;
+        var buf = new Uint32Array(16);
+        crypto.getRandomValues(buf);
+        var out = lower[buf[0] % lower.length] + upper[buf[1] % upper.length] +
+                  digit[buf[2] % digit.length] + sym[buf[3] % sym.length];
+        for (var i = 4; i < 16; i++) out += all[buf[i] % all.length];
+        return out.split('').sort(function () { return Math.random() - 0.5; }).join('');
     }
 
     function doCreateUser() {
         var u = $('newUser').value.trim().toLowerCase();
         var p = $('newPass').value;
         var role = $('newRole').value;
+        if (!/^[a-z0-9_]{3,20}$/.test(u)) { $('createHint').textContent = '账号需 3–20 位小写字母/数字/下划线'; return; }
+        var pw1 = passwordProblem(p);
+        if (pw1) { $('createHint').textContent = pw1; return; }
+        dialog({
+            title: '确认创建账号',
+            body: '账号：' + u + '\n密码：' + p + '\n角色：' + (ROLE_NAME[role] || role) + '\n\n创建后请把账号密码私下发给对方。',
+            okText: '确认创建'
+        }).then(function (yes) {
+            if (!yes) return;
+            doCreateUserConfirmed(u, p, role);
+        });
+    }
+
+    function doCreateUserConfirmed(u, p, role) {
         $('createHint').textContent = '创建中…';
         api('/admin/create', { method: 'POST', body: { username: u, password: p, role: role } })
             .then(function (r) {
@@ -586,8 +1457,12 @@
                 var t = btn.dataset.tab;
                 hide($('pageData'), t !== 'data');
                 hide($('pageMembers'), t !== 'members');
+                hide($('pageGuide'), t !== 'guide');
+                hide($('pageChangelog'), t !== 'changelog');
                 hide($('pageLog'), t !== 'log');
-                if (t === 'members') loadMembers();
+                if (t === 'members') { loadMembers(); loadSessions(); loadTrash(); }
+                if (t === 'changelog') loadChangelog();
+                if (t === 'log') loadAudit();
             });
         });
     }
@@ -598,10 +1473,82 @@
         $('loginPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
         $('applyBtn').addEventListener('click', doApply);
         $('altBtn').addEventListener('click', function () { showScreen('applyScreen'); });
+        $('btnApplyAva').addEventListener('click', function () { $('applyAvaFile').click(); });
+        $('applyAvaFile').addEventListener('change', function () {
+            var f = this.files[0];
+            if (!f) return;
+            readImageAsDataURL(f, 160).then(function (data) {
+                applyAvatarData = data;
+                $('applyAvaPreview').innerHTML = '<img src="' + data + '" alt="">';
+            }).catch(function (e) { $('applyErr').textContent = e.message; });
+        });
         $('backLogin').addEventListener('click', function () { showScreen('loginScreen'); });
         $('logoutBtn').addEventListener('click', doLogout);
         $('btnCreate').addEventListener('click', doCreateUser);
+        if ($('memSearch')) $('memSearch').addEventListener('input', applyMemberFilter);
+        if ($('memFilter')) $('memFilter').addEventListener('change', applyMemberFilter);
+        if ($('btnExportMembers')) $('btnExportMembers').addEventListener('click', exportMembers);
+        if ($('btnReloadAudit')) $('btnReloadAudit').addEventListener('click', loadAudit);
+        if ($('btnReloadSessions')) $('btnReloadSessions').addEventListener('click', loadSessions);
+        if ($('btnReloadTrash')) $('btnReloadTrash').addEventListener('click', loadTrash);
         $('btnSelfPass').addEventListener('click', doSelfPassword);
+        $('btnSaveProfile').addEventListener('click', doSaveProfile);
+        $('btnPickAvatar').addEventListener('click', function () { $('myAvatarFile').click(); });
+        $('btnPickLogo').addEventListener('click', function () { $('logoFile').click(); });
+        document.querySelectorAll('.pw-eye').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var el = $(btn.dataset.target);
+                if (!el) return;
+                el.type = el.type === 'password' ? 'text' : 'password';
+                btn.style.opacity = el.type === 'text' ? '1' : '.55';
+            });
+        });
+        $('btnRandPass').addEventListener('click', function () {
+            var p = genPassword();
+            $('newPass').type = 'text';
+            $('newPass').value = p;
+            $('createHint').textContent = '已生成，记得复制保存';
+            $('createHint').className = 'adm-hint warn';
+        });
+        $('newRole').addEventListener('change', function () {
+            var hints = {
+                editor: '管理：可改公告、分区、人物、普查等日常数据',
+                viewer: '只读：只能查看，不能保存任何修改',
+                super: '超级管理员：全部数据 + 管理编辑与只读成员',
+                owner: '网站总长：仅你本人，可移除任何其他人'
+            };
+            $('roleHint').textContent = hints[this.value] || '';
+        });
+        $('myAvatarFile').addEventListener('change', function () {
+            var f = this.files[0];
+            if (!f) return;
+            $('myAvatarFileName').textContent = f.name;
+            readImageAsDataURL(f, 160).then(function (data) {
+                $('myAvatar').innerHTML = '<img src="' + data + '" alt="">';
+                $('profileHint').textContent = '新头像已就绪，点右边按钮保存';
+                $('profileHint').className = 'adm-hint warn';
+            }).catch(function (e) {
+                $('profileHint').textContent = e.message;
+            });
+        });
+        $('logoFile').addEventListener('change', function () {
+            var f = this.files[0];
+            if (!f) return;
+            $('logoFileName').textContent = f.name;
+            readImageAsDataURL(f, 512).then(function (data) {
+                $('logoPreview').innerHTML = '<img src="' + data + '" alt="">';
+                $('logoHint').textContent = '新 logo 已就绪，点右边按钮上传';
+                $('logoHint').className = 'adm-hint warn';
+            }).catch(function (e) {
+                $('logoHint').textContent = e.message;
+            });
+        });
+        $('myName').addEventListener('input', function () {
+            $('profileHint').textContent = '有未保存的修改';
+            $('profileHint').className = 'adm-hint warn';
+        });
+        $('btnSaveLogo').addEventListener('click', doSaveLogo);
+        if ($('btnResetLogo')) $('btnResetLogo').addEventListener('click', doResetLogo);
 
         $('srcCloud').addEventListener('click', function () {
             state.mode = 'cloud';
@@ -626,6 +1573,8 @@
         $('btnDiff').addEventListener('click', doDiff);
         $('btnSave').addEventListener('click', doSave);
         $('btnHistory').addEventListener('click', toggleHistory);
+        $('btnFormToggle').addEventListener('click', toggleForm);
+        $('btnFormAdd').addEventListener('click', function () { if (state.formKey) addFormRow(); });
         $('btnHistoryClose').addEventListener('click', function () { $('historyBox').classList.add('hide'); });
         document.addEventListener('keydown', function (e) {
             if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); doSave(); }
@@ -633,6 +1582,18 @@
 
         initTabs();
         if (!restoreSession()) showScreen('loginScreen');
+        if (location.search.indexOf('debug=1') >= 0) {
+            setTimeout(function () {
+                var d = document.createElement('pre');
+                d.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99998;background:#000;color:#0f0;' +
+                    'font:11px/1.5 monospace;padding:8px;max-height:35vh;overflow:auto;';
+                d.textContent = 'debug\nstate.user = ' + JSON.stringify(state.user, null, 1) +
+                    '\ntoken = ' + (state.token ? state.token.slice(0, 8) + '…' : 'null') +
+                    '\nROLE_NAME keys = ' + Object.keys(ROLE_NAME || {}).join(',') +
+                    '\nappRoot hidden = ' + $('appRoot').classList.contains('hide');
+                document.body.appendChild(d);
+            }, 1500);
+        }
         log('后台就绪');
     }
 

@@ -180,9 +180,9 @@ STYLES["glass"] = {
     ),
     "dark": p(
         seal="#0a84ff", seal_dark="#0066cc", seal_deep="#004a99", seal_light="#4aa5ff",
-        gold="#ff9f0a", paper="#05070c", paper_card="rgba(255,255,255,0.055)",
-        ink="#f2f2f7", ink_secondary="#c7c7cc", ink_muted="#8e8e93",
-        border="rgba(255,255,255,0.16)", border_soft="rgba(255,255,255,0.07)", navy="#1c1c1e",
+        gold="#ff9f0a", paper="#1f2429", paper_card="rgba(255,255,255,0.10)",
+        ink="#eef3f8", ink_secondary="#c3ccd6", ink_muted="#8b96a3",
+        border="rgba(255,255,255,0.22)", border_soft="rgba(255,255,255,0.09)", navy="#2d353d",
         on_navy="#f2f2f7", ok="#30d158", warn="#ff9f0a", off="#8e8e93",
         shadow="0 2px 8px rgba(0,0,0,0.4), 0 18px 48px -18px rgba(0,0,0,0.7)",
         shadow_hover="0 4px 14px rgba(0,0,0,0.5), 0 28px 64px -20px rgba(0,0,0,0.8)",
@@ -196,10 +196,9 @@ STYLES["glass"] = {
         gold_a28=tint("#ff9f0a", 0.24), gold_a30=tint("#ff9f0a", 0.28),
         navy_shadow="rgba(0,0,0,0.5)", subnav_fg="#c7c7cc",
         bg_texture=(
-            "radial-gradient(1100px 760px at 6% 0%, rgba(10,132,255,0.24), transparent 62%),"
-            "radial-gradient(980px 700px at 94% 2%, rgba(175,82,222,0.18), transparent 60%),"
-            "radial-gradient(1000px 780px at 44% 100%, rgba(48,209,88,0.12), transparent 62%),"
-            "radial-gradient(820px 620px at 92% 80%, rgba(255,159,10,0.10), transparent 60%)"
+            "radial-gradient(1100px 760px at 6% 0%, rgba(110,160,255,0.16), transparent 64%),"
+            "radial-gradient(980px 700px at 94% 2%, rgba(140,150,255,0.10), transparent 62%),"
+            "radial-gradient(1000px 780px at 44% 100%, rgba(80,190,215,0.08), transparent 64%)"
         ),
         radius_s="12px", radius_m="18px", radius_l="26px",
         font_head=APPLE, font_body=APPLE, font_mono=MONO,
@@ -921,16 +920,16 @@ EXTRA = r'''
 
 /* 深色：烟熏玻璃 */
 :root[data-style="glass"][data-scheme="dark"] .card {
-    background: linear-gradient(155deg, rgba(255,255,255,0.105), rgba(255,255,255,0.015));
+    background: linear-gradient(155deg, rgba(255,255,255,0.135), rgba(255,255,255,0.022));
     box-shadow:
         0 28px 72px -26px rgba(0,0,0,0.75),
         0 8px 24px -14px rgba(0,0,0,0.5),
-        inset 0 1px 0 rgba(255,255,255,0.20);
+        inset 0 1px 0 rgba(255,255,255,0.30);
 }
 :root[data-style="glass"][data-scheme="dark"] .card::before {
     background: linear-gradient(160deg,
-        rgba(255,255,255,0.55), rgba(255,255,255,0.05) 36%,
-        rgba(255,255,255,0.03) 64%, rgba(255,255,255,0.24));
+        rgba(255,255,255,0.72), rgba(255,255,255,0.10) 34%,
+        rgba(255,255,255,0.05) 66%, rgba(255,255,255,0.34));
 }
 :root[data-style="glass"][data-scheme="dark"] .card::after {
     box-shadow:
@@ -954,7 +953,7 @@ EXTRA = r'''
     pointer-events: none;
 }
 :root[data-style="glass"][data-scheme="dark"] nav {
-    background: linear-gradient(180deg, rgba(255,255,255,0.085), rgba(255,255,255,0.02));
+    background: linear-gradient(180deg, rgba(255,255,255,0.115), rgba(255,255,255,0.030));
     box-shadow: 0 1px 0 rgba(255,255,255,0.10), 0 12px 32px -18px rgba(0,0,0,0.75);
 }
 
@@ -987,8 +986,8 @@ EXTRA = r'''
 :root[data-style="glass"][data-scheme="dark"] .es-card,
 :root[data-style="glass"][data-scheme="dark"] .event-card,
 :root[data-style="glass"][data-scheme="dark"] .wiki-catalog-item {
-    background: linear-gradient(155deg, rgba(255,255,255,0.095), rgba(255,255,255,0.015));
-    border: 1px solid rgba(255,255,255,0.16);
+    background: linear-gradient(155deg, rgba(255,255,255,0.115), rgba(255,255,255,0.020));
+    border: 1px solid rgba(255,255,255,0.20);
     box-shadow: 0 8px 22px -12px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.14);
 }
 

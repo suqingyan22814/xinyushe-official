@@ -5,14 +5,14 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta name="robots" content="noindex,nofollow"/>
 <title>新雨社 · 数据后台</title>
-<link href="../assets/css/themes.css?v=20261124a" rel="stylesheet"/>
-<link href="../assets/css/admin.css?v=20261124a" rel="stylesheet"/>
+<link href="../assets/css/themes.css?v=20261219a" rel="stylesheet"/>
+<link href="../assets/css/admin.css?v=20261219a" rel="stylesheet"/>
 </head>
 <body>
 
 <!-- ═══ 登录 ═══ -->
 <div class="login" id="loginScreen">
-  <div class="login-tag">青 城 司 内 部 系 统</div>
+  <div class="login-tag">新 雨 社 · 内 部 系 统</div>
   <div class="box" id="loginBox">
     <h1>新雨社数据后台</h1>
     <p>授权人员专用 · 操作会记录在案</p>
@@ -26,7 +26,8 @@
     </div>
   </div>
   <div class="login-foot">
-    新雨社枢密院 · 数据后台 v0.4<br>
+    <span id="buildTag" style="opacity:.9">构建 2026-12-19 · v0.9</span><br>
+    新雨社群务统筹院 · 数据后台<br>
     账号由超级管理员审批 · 操作均留痕
   </div>
 </div>
@@ -37,8 +38,17 @@
   <div class="box" id="applyBox">
     <h1>申请编辑权限</h1>
     <p>提交后由超级管理员审批，通过后即可登录</p>
-    <input type="text" id="applyUser" placeholder="账号：3–20 位小写字母/数字/下划线" spellcheck="false"/>
-    <input type="password" id="applyPass" placeholder="密码：至少 6 位"/>
+    <div class="apply-ava-row">
+      <div class="apply-ava" id="applyAvaPreview">＋</div>
+      <div class="apply-ava-side">
+        <button class="btn small" id="btnApplyAva" type="button">📁 选择头像</button>
+        <small>可选，建议方形图片</small>
+        <input id="applyAvaFile" type="file" accept="image/*" class="file-input"/>
+      </div>
+    </div>
+    <input type="text" id="applyUser" placeholder="账号：2–20 位，可中文" spellcheck="false"/>
+    <input type="text" id="applyName" placeholder="显示名称：例如 露西亚（可留空）" spellcheck="false"/>
+    <input type="password" id="applyPass" placeholder="密码：至少 8 位，三类字符"/>
     <input type="text" id="applyReason" placeholder="申请理由：例如「负责二十区日常维护」"/>
     <button id="applyBtn">提 交 申 请</button>
     <div class="login-err" id="applyErr"></div>
@@ -53,7 +63,7 @@
 <div class="app hide" id="appRoot">
   <header class="adm-top">
     <div class="adm-brand">
-      <span class="adm-logo">雨</span>
+      <span class="adm-logo" id="admLogo">雨</span>
       <div>
         <h1>新雨社数据后台</h1>
         <p id="appSub">云端编辑 · 保存后提交到仓库</p>
@@ -69,6 +79,7 @@
     <button class="adm-tab active" data-tab="data">数据编辑</button>
     <button class="adm-tab" data-tab="members">成员管理</button>
     <button class="adm-tab" data-tab="guide">使用说明</button>
+    <button class="adm-tab" data-tab="changelog">更新日志</button>
     <button class="adm-tab" data-tab="log">操作记录</button>
   </nav>
 
@@ -104,9 +115,18 @@
             <button class="btn small" id="btnCheck">✓ 校验</button>
             <button class="btn small" id="btnDownload">↓ 导出</button>
             <button class="btn small" id="btnHistory">🕘 历史版本</button>
+            <button class="btn small" id="btnFormToggle">▤ 表单视图</button>
           </div>
         </div>
         <textarea id="editor" spellcheck="false" placeholder="从左侧选择一个文件开始编辑"></textarea>
+        <div class="adm-form hide" id="formBox">
+          <div class="form-head">
+            <b id="formTitle">表单</b>
+            <span class="form-tip">在这里改更直观；改完点「保存并提交」，会自动写回 JSON</span>
+            <button class="btn small" id="btnFormAdd">＋ 新增一条</button>
+          </div>
+          <div class="form-list" id="formList"></div>
+        </div>
         <pre class="adm-diff hide" id="diffBox"></pre>
         <div class="adm-history hide" id="historyBox">
           <div class="hist-head">
@@ -134,7 +154,7 @@
     <section class="adm-card" id="cardRequests">
       <h2>待审批申请 <span class="cnt" id="reqCount">0</span></h2>
       <p class="card-note">有人申请编辑权限时会出现在这里。批准后对方即可用自己设的密码登录。</p>
-      <div id="reqList" class="mem-list"><p class="adm-note">加载中…</p></div>
+      <div id="reqList" class="mem-list"><p class="adm-note">尚未加载</p></div>
     </section>
 
     <section class="adm-card" id="cardCreate">
@@ -144,29 +164,88 @@
         <label>账号<small>3–20 位小写字母 / 数字 / 下划线</small>
           <input id="newUser" placeholder="例如 xiaoyu" spellcheck="false"/>
         </label>
-        <label>初始密码<small>至少 6 位，建议让他登录后自己改</small>
-          <input id="newPass" placeholder="至少 6 位"/>
+        <label>初始密码<small>至少 8 位，含大小写/数字/符号中至少三类</small>
+          <span class="pw-wrap"><input id="newPass" type="password" placeholder="至少 6 位"/>
+          <button class="pw-eye" data-target="newPass" type="button" title="显示/隐藏">👁</button></span>
         </label>
         <label class="wide">角色
           <select id="newRole">
-            <option value="editor">编辑 —— 可改公告、分区、人物、普查等日常数据</option>
-            <option value="viewer">只读 —— 只能看，不能保存</option>
-            <option value="super">超级管理员 —— 全部权限 + 审批他人</option>
+            <option value="editor">管理</option>
+            <option value="viewer">只读</option>
+            <option value="super">超级管理员</option>
+            <option value="owner">网站总长</option>
           </select>
+          <small id="roleHint">管理：可改公告、分区、人物、普查等日常数据</small>
         </label>
       </div>
       <div class="adm-actions">
+        <button class="btn" id="btnRandPass">🎲 随机密码</button>
         <button class="btn primary" id="btnCreate">＋ 创建账号</button>
         <span class="adm-hint" id="createHint"></span>
       </div>
     </section>
 
+    <section class="adm-card" id="cardProfile">
+      <h2>我的资料</h2>
+      <p class="card-note">这里设置的中文名与头像会显示在站点首页的「编辑成员」里。</p>
+      <div class="profile-row">
+        <div class="profile-avatar" id="myAvatar">雨</div>
+        <div class="profile-fields">
+          <label>显示名称<small>支持中文，最多 24 字</small>
+            <input id="myName" placeholder="例如 青喧（晦雪）" spellcheck="false"/>
+          </label>
+          <label>头像<small>选一张方形图片，会自动裁切压缩</small>
+            <span class="file-wrap">
+              <input id="myAvatarFile" type="file" accept="image/*" class="file-input"/>
+              <button class="btn small" id="btnPickAvatar" type="button">📁 选择图片</button>
+              <span class="file-name" id="myAvatarFileName">未选择</span>
+            </span>
+          </label>
+        </div>
+      </div>
+      <div class="adm-actions">
+        <button class="btn primary" id="btnSaveProfile">保存我的资料</button>
+        <span class="adm-hint" id="profileHint"></span>
+      </div>
+    </section>
+
+    <section class="adm-card" id="cardLogo">
+      <h2>后台图标</h2>
+      <p class="card-note">只替换这个后台左上角的图标（现在是一个「雨」字），不影响对外门户。</p>
+      <div class="profile-row">
+        <div class="profile-avatar logo-preview" id="logoPreview">雨</div>
+        <div class="profile-fields">
+          <label>选择图片<small>建议 128×128 方形 PNG</small>
+            <span class="file-wrap">
+              <input id="logoFile" type="file" accept="image/*" class="file-input"/>
+              <button class="btn small" id="btnPickLogo" type="button">📁 选择图片</button>
+              <span class="file-name" id="logoFileName">未选择</span>
+            </span>
+          </label>
+        </div>
+      </div>
+      <div class="adm-actions">
+        <button class="btn primary" id="btnSaveLogo">上传为新图标</button>
+        <button class="btn small" id="btnResetLogo">恢复「雨」字</button>
+        <span class="adm-hint" id="logoHint"></span>
+      </div>
+    </section>
+
     <section class="adm-card" id="cardSelf">
       <h2>修改我的密码</h2>
-      <p class="card-note">当前账号：<b id="selfName">—</b>。建议首次登录后立刻改掉初始密码。</p>
+      <p class="card-note">当前登录账号：<b id="selfName">未登录</b>。修改需要先验原密码。</p>
       <div class="adm-grid">
-        <label>新密码<small>至少 6 位</small>
-          <input id="selfPass" placeholder="输入新密码"/>
+        <label>原密码<small>登录用的当前密码</small>
+          <span class="pw-wrap"><input id="selfOldPass" type="password" placeholder="输入原密码"/>
+          <button class="pw-eye" data-target="selfOldPass" type="button" title="显示/隐藏">👁</button></span>
+        </label>
+        <label>新密码<small>至少 8 位，含大小写/数字/符号中至少三类</small>
+          <span class="pw-wrap"><input id="selfPass" type="password" placeholder="至少 8 位，三类字符"/>
+          <button class="pw-eye" data-target="selfPass" type="button" title="显示/隐藏">👁</button></span>
+        </label>
+        <label class="wide">确认新密码
+          <span class="pw-wrap"><input id="selfPass2" type="password" placeholder="再输一次"/>
+          <button class="pw-eye" data-target="selfPass2" type="button" title="显示/隐藏">👁</button></span>
         </label>
       </div>
       <div class="adm-actions">
@@ -175,9 +254,38 @@
       </div>
     </section>
 
+    <section class="adm-card" id="cardSessions">
+      <h2>登录设备 <span class="cnt" id="sessionCount">0</span></h2>
+      <p class="card-note">这些是当前仍有效的登录会话。发现陌生设备可以立刻下线，对方需要重新登录。</p>
+      <div class="mem-tools">
+        <button class="btn small" id="btnReloadSessions">⟳ 刷新</button>
+      </div>
+      <div id="sessionList" class="mem-list"><p class="adm-note">点「刷新」加载</p></div>
+    </section>
+
+    <section class="adm-card" id="cardTrash">
+      <h2>已移除成员 <span class="cnt" id="trashCount">0</span></h2>
+      <p class="card-note">删除的账号会在这里保留 30 天，期间可以恢复；30 天后自动清除。</p>
+      <div class="mem-tools">
+        <button class="btn small" id="btnReloadTrash">⟳ 刷新</button>
+      </div>
+      <div id="trashList" class="mem-list"><p class="adm-note">点「刷新」加载</p></div>
+    </section>
+
     <section class="adm-card">
       <h2>现有成员 <span class="cnt" id="userCount">0</span></h2>
-      <p class="card-note">编辑可改日常数据，只读只能查看。停用后立即无法登录，删除会连同记录一起移除。</p>
+      <p class="card-note">管理可改日常数据，只读只能查看。停用后立即无法登录，删除会连同记录一起移除。</p>
+      <div class="mem-tools">
+        <input id="memSearch" placeholder="搜索账号或中文名" spellcheck="false"/>
+        <select id="memFilter">
+          <option value="">全部角色</option>
+          <option value="owner">网站总长</option>
+          <option value="super">超级管理员</option>
+          <option value="editor">管理</option>
+          <option value="viewer">只读</option>
+        </select>
+        <button class="btn small" id="btnExportMembers">↓ 导出名单</button>
+      </div>
       <div id="userList" class="mem-list"></div>
     </section>
   </div>
@@ -187,56 +295,89 @@
     <section class="adm-card guide">
       <h2>三分钟上手</h2>
 
-      <h3>一、你是谁，能做什么</h3>
+      <h3>一、四种角色</h3>
       <table class="guide-table">
         <tr><th>角色</th><th>能做什么</th></tr>
-        <tr><td>超级管理员</td><td>改全部数据、审批申请、下发账号、停用与删除成员</td></tr>
-        <tr><td>编辑</td><td>改公告、分区、人物、普查、FAQ、群入口等日常数据；史书与公报原文只读</td></tr>
+        <tr><td>网站总长</td><td>最高权限：全部数据、成员管理、审批申请、下发账号；可移除任何其他人</td></tr>
+        <tr><td>超级管理员</td><td>全部数据 + 审批申请 + 管理「管理」「只读」成员</td></tr>
+        <tr><td>管理</td><td>改公告、分区、人物、普查、FAQ、群入口等日常数据；史书与公报原文只读；若被单独授权，仅可改授权范围</td></tr>
         <tr><td>只读</td><td>登录查看，不能保存任何修改</td></tr>
       </table>
+      <p class="card-note">只有「网站总长」可移除超级管理员；超级管理员只能管理「管理」与「只读」成员。</p>
 
-      <h3>二、改一条公告（最常见）</h3>
+      <h3>二、改一条公告（推荐用表单）</h3>
       <ol class="guide-steps">
         <li>点上方 <b>数据编辑</b></li>
         <li>左侧列表点 <code>news</code></li>
-        <li>中间编辑器里照着已有的格式改，每条是 <code>{"date":"2026-11-23","name":"标题"}</code></li>
-        <li>点 <b>✓ 校验</b>，看到「语法正确」才继续</li>
+        <li>点编辑器右上角 <b>▤ 表单视图</b></li>
+        <li>在表单里直接改日期、标题；点 <b>＋ 新增一条</b> 可以加公告</li>
+        <li>改完会自动写回 JSON；点 <b>✓ 校验</b> 确认语法正确</li>
         <li>点 <b>👁 查看改动</b> 确认只改了你想要的地方</li>
         <li>点 <b>保存并提交</b></li>
       </ol>
+      <p class="card-note">支持表单视图的文件：公告（news）、大事记（timeline）、MOD 年表（mod-timeline）、分区（zones）、人物（people）、普查表（surveys）、站点信息（site）。其他文件仍用 JSON 编辑。</p>
 
-      <h3>三、保存之后为什么网站没变</h3>
-      <p>保存是把数据提交到仓库，但站点是「直传部署」，还需要发布一次才上线。这一步由超级管理员执行，通常几分钟内完成。</p>
-
-      <h3>四、常见错误</h3>
+      <h3>三、其他常用功能</h3>
       <table class="guide-table">
-        <tr><th>提示</th><th>原因与处理</th></tr>
-        <tr><td>JSON 语法错误</td><td>多半是少了逗号或引号。点「↺ 还原」重来，或对照上一条的格式</td></tr>
-        <tr><td>该文件对当前角色只读</td><td>史书、公报原文属于档案，只有超管能改</td></tr>
-        <tr><td>提交失败：401</td><td>登录过期，退出重新登录</td></tr>
-        <tr><td>提交失败：403</td><td>账号被停用，联系超级管理员</td></tr>
+        <tr><th>功能</th><th>在哪 / 怎么用</th></tr>
+        <tr><td>历史版本</td><td>编辑器工具栏 <b>🕘 历史版本</b>：列出该文件的提交，点一条载入，确认后保存即回滚</td></tr>
+        <tr><td>登录设备</td><td>成员管理 → 登录设备：查看有效会话并下线陌生设备</td></tr>
+        <tr><td>回收站</td><td>成员管理 → 已移除成员：删除的账号保留 30 天，可恢复</td></tr>
+        <tr><td>数据授权</td><td>成员管理 → 管理角色成员行的「授权」：勾选可编辑文件；不勾选 = 全部日常数据</td></tr>
+        <tr><td>密码规则</td><td>至少 8 位，含大小写字母、数字、符号中至少三类；「🎲 随机密码」可自动生成</td></tr>
+        <tr><td>导出成员</td><td>成员管理 → 搜索/筛选 → ↓ 导出名单（CSV）</td></tr>
+        <tr><td>错误报告</td><td>页面顶部红条出现时点「复制」，把报告发给网站总长</td></tr>
       </table>
 
-      <h3>五、几条规矩</h3>
+      <h3>四、保存之后为什么网站没变</h3>
+      <p>保存是把数据提交到仓库；上线还要发布一次（目前由网站总长手动部署）。</p>
+
+      <h3>五、常见错误</h3>
+      <table class="guide-table">
+        <tr><th>提示</th><th>原因与处理</th></tr>
+        <tr><td>JSON 语法错误</td><td>多半是少了逗号或引号。点「↺ 还原」重来，或改用表单视图</td></tr>
+        <tr><td>该文件对当前角色只读</td><td>史书、公报原文属于档案，只有网站总长 / 超级管理员能改</td></tr>
+        <tr><td>你只被授权编辑：…</td><td>该账号被单独授权了文件范围，找网站总长或超管调整</td></tr>
+        <tr><td>提交失败：401</td><td>登录过期，退出重新登录</td></tr>
+        <tr><td>提交失败：403</td><td>账号被停用或权限不足</td></tr>
+        <tr><td>提交失败：409</td><td>文件已被他处修改，请重新加载后再改</td></tr>
+      </table>
+
+      <h3>六、几条规矩</h3>
       <ul class="guide-list">
         <li>只改自己负责的部分，别动别人正在写的内容</li>
-        <li>改完一定点「校验」，语法错的 JSON 会让整个板块打不开</li>
+        <li>改完一定点「校验」；不确定就用表单视图</li>
         <li>不确定就先点「导出」备份一份，再改</li>
-        <li>所有提交都会记录账号与时间，可在「操作记录」里查</li>
+        <li>所有提交都记录账号与时间，可在「操作记录」里查</li>
       </ul>
     </section>
   </div>
 
-  <!-- ─── 操作记录 ─── -->
+  <div class="adm-page hide" id="pageChangelog">
+    <section class="adm-card">
+      <h2>更新日志 <span class="cnt" id="changelogCount">0</span></h2>
+      <p class="card-note">记录站点与后台每次改版；点上方「数据编辑 → changelog」可维护本页数据。</p>
+      <div id="changelogList" class="changelog-list"><p class="adm-note">加载中…</p></div>
+    </section>
+  </div>
+
   <div class="adm-page hide" id="pageLog">
     <section class="adm-card">
-      <h2>本次操作记录</h2>
-      <p class="card-note">只记录本机这次打开后台的操作；服务器端的提交记录在仓库的 commit 历史里。</p>
+      <h2>后台操作记录 <span class="cnt" id="auditCount">0</span></h2>
+      <p class="card-note">记录所有人的关键操作（登录、建号、改密、停用、提交数据），保留 90 天。</p>
+      <div class="mem-tools">
+        <button class="btn small" id="btnReloadAudit">⟳ 刷新</button>
+      </div>
+      <div id="auditList" class="mem-list"><p class="adm-note">点「刷新」加载</p></div>
+    </section>
+    <section class="adm-card">
+      <h2>本机操作记录</h2>
+      <p class="card-note">只存在这台设备上，关掉浏览器就没了，用于快速回看刚才做了哪些操作。</p>
       <ol id="logList"></ol>
     </section>
   </div>
 </div>
 
-<script src="../assets/js/admin.js?v=20261124a"></script>
+<script src="../assets/js/admin.js?v=20261219a"></script>
 </body>
 </html>

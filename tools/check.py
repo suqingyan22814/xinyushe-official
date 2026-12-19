@@ -87,10 +87,20 @@ def check_history():
         return
     h = json.loads(p.read_text(encoding="utf-8"))
     for vol in h:
-        if "content" not in vol or "full" not in vol:
-            problems.append(f"史书卷缺少 content/full 字段：{vol.get('title')}")
+        if "content" not in vol:
+            problems.append(f"史书卷缺少 content 字段：{vol.get('title')}")
     if len(h) < 4:
         warnings.append(f"史书卷数偏少：{len(h)}")
+    full = ROOT / "source" / "history-full-v1.49.json"
+    if not full.exists():
+        warnings.append("缺少 source/history-full-v1.49.json（登录后可读的全本原文，需上传 KV）")
+    else:
+        fh = json.loads(full.read_text(encoding="utf-8"))
+        if len(fh) != len(h):
+            problems.append("全本原文卷数与对外版不一致")
+        for vol in fh:
+            if "full" not in vol:
+                problems.append(f"全本原文缺少 full 字段：{vol.get('title')}")
 
 
 def check_themes():
