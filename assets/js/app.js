@@ -594,12 +594,12 @@ appData = {
             document.getElementById('oldPeopleBox').innerHTML = oldKeys.map(peopleCard).join('');
         }
         function renderStaffPeople() {
-            const staffKeys = ['xiaoyu', 'ermiao', 'wu', 'hutao', 'luxiya', 'spgspgdfl', 'changfeng', 'dian', 'xianyu'];
+            const staffKeys = ['xiaoyu', 'ermiao', 'wu', 'hutao', 'luxiya', 'spgspgdfl', 'changfeng', 'dian', 'xianyu', 'youling'];
             document.getElementById('staffPeopleBox').innerHTML = staffKeys.map(peopleCard).join('');
         }
         function renderCommonPeople() {
             const commonKeys = ['desan', 'hhhhhh', 'csx', 'langmanrugu', 'lym', 'xiaofeiyu', 'yueyun', 'laplata', 'sigmacat', 'wuchen',
-                'longmeier', 'miracle', 'youling', 'huaixuqing', 'iypai', 'xiangbudao', 'deao', 'zhu_youjian', 'xinghen'];
+                'longmeier', 'miracle', 'huaixuqing', 'iypai', 'xiangbudao', 'deao', 'zhu_youjian', 'xinghen'];
             document.getElementById('commonPeopleBox').innerHTML = commonKeys.map(peopleCard).join('');
         }
         function renderZones() {
