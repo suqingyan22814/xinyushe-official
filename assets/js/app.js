@@ -426,19 +426,14 @@ appData = {
                 </div>
             `;
             document.querySelector('#footerBox').insertAdjacentHTML('beforeend', `
-                <div class="footer-bottom">© ${new Date().getFullYear()} 新雨社枢密院 · 民间社群自治门户 · 非官方 · 仅供社群内部使用</div>
+                <div class="footer-bottom">© ${new Date().getFullYear()} ${s.maintainer || '新雨社群务统筹院'} · 民间社群自治门户 · 非官方 · 仅供社群内部使用</div>
             `);
         }
         function renderBanner() {
             const box = document.getElementById('bannerBox');
             box.innerHTML = appData.banner.map(item => {
                 if (item.type === 'image') {
-                    var src = item.src;
-                    var fallback = src;
-                    if (src.indexOf('ic_launcher') >= 0) {
-                        src = 'api/site/logo?v=' + Date.now();
-                    }
-                    return `<div class="banner-item img-banner"><img src="${src}" alt="${item.alt || ''}" onerror="this.onerror=null;this.src='${fallback}'"></div>`;
+                    return `<div class="banner-item img-banner"><img src="${item.src}" alt="${item.alt || ''}" onerror="this.onerror=null;this.style.display='none'"></div>`;
                 }
                 return `<div class="banner-item">${item.text}</div>`;
             }).join('');
@@ -594,16 +589,16 @@ appData = {
             document.getElementById('retiredPeopleBox').innerHTML = retiredKeys.map(peopleCard).join('');
         }
         function renderOldPeople() {
-            const oldKeys = ['bingguo', 'kangnaixin', 'valery', 'tangyueyue', 'dongfeng', 'ya', 'sablin', 'tor', 'xiaokongmiao', 'lubai', 'lanmao', 'weisidalin', 'napolun_gz', 'yugongzhiliang', 'yang', 'tangmian', 'qinwangchan', 'lunai', 'yun', 'fafa'];
+            const oldKeys = ['bingguo', 'kangnaixin', 'valery', 'tangyueyue', 'dongfeng', 'ya', 'sablin', 'tor', 'xiaokongmiao', 'lubai', 'lanmao', 'weisidalin', 'napolun_gz', 'yugongzhiliang', 'yang', 'tangmian', 'qinwangchan', 'lunai', 'fafa', 'yu', 'zhou_tianzi'];
             document.getElementById('oldPeopleBox').innerHTML = oldKeys.map(peopleCard).join('');
         }
         function renderStaffPeople() {
-            const staffKeys = ['xiaoyu', 'ermiao', 'wu', 'hutao', 'yu', 'zhou_tianzi'];
+            const staffKeys = ['xiaoyu', 'ermiao', 'wu', 'hutao', 'luxiya', 'spgspgdfl', 'changfeng', 'dian', 'xianyu'];
             document.getElementById('staffPeopleBox').innerHTML = staffKeys.map(peopleCard).join('');
         }
         function renderCommonPeople() {
-            const commonKeys = ['desan', 'luxiya', 'hhhhhh', 'csx', 'langmanrugu', 'lym', 'xiaofeiyu', 'xianyu', 'yueyun', 'laplata', 'sigmacat', 'wuchen',
-                'youling', 'changfeng', 'spgspgdfl', 'huaixuqing', 'iypai', 'xiangbudao', 'dian', 'deao', 'zhu_youjian', 'xinghen'];
+            const commonKeys = ['desan', 'hhhhhh', 'csx', 'langmanrugu', 'lym', 'xiaofeiyu', 'yueyun', 'laplata', 'sigmacat', 'wuchen',
+                'longmeier', 'miracle', 'youling', 'huaixuqing', 'iypai', 'xiangbudao', 'deao', 'zhu_youjian', 'xinghen'];
             document.getElementById('commonPeopleBox').innerHTML = commonKeys.map(peopleCard).join('');
         }
         function renderZones() {
