@@ -1019,6 +1019,153 @@
         });
     }
 
+    /* ---------- 批量处理 ---------- */
+    function loadBatchZones() {
+        var box = $('batchZones');
+        if (!box) return;
+        box.innerHTML = '<p class="adm-note">读取中…</p>';
+        api('/data/zones.json').then(function (r) {
+            var zones = JSON.parse(r.text);
+            state.batchZones = zones;
+            state.batchZonesSha = r.sha;
+            var keys = Object.keys(zones).filter(function (k) { return /^\d+[a-z]?$/i.test(k); }).sort(function (a, b) {
+                return (parseInt(a, 10) - parseInt(b, 10)) || a.localeCompare(b);
+            });
+            box.innerHTML = keys.map(function (k) {
+                var z = zones[k] || {};
+                var m = String(z.desc || '').match(/^(\d+)\s*人/);
+                var n = m ? m[1] : '';
+                return '<div class="form-row"><div class="form-idx">' + esc(k) + '</div><div class="form-cell">' +
+                    '<label class="frow"><span>' + esc(z.name || k) + '（' + esc(z.status || '') + '）</span>' +
+                    '<input data-bz="' + esc(k) + '" type="number" min="0" value="' + esc(n) + '" ' + (m ? '' : 'disabled placeholder="无人数"') + '></label></div></div>';
+            }).join('') || '<p class="adm-note">没有数字分区</p>';
+        }).catch(function (e) {
+            box.innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
+        });
+    }
+    function saveBatchZones() {
+        if (!state.batchZones) { msg('先读取分区数据', 'err'); return; }
+        var zones = state.batchZones;
+        var label = ($('batchCensusLabel') && $('batchCensusLabel').value.trim()) || '第十二次普查，2026-12-19 19:20 口径';
+        var changed = 0;
+        document.querySelectorAll('#batchZones input[data-bz]').forEach(function (el) {
+            if (el.disabled) return;
+            var k = el.dataset.bz, n = String(el.value || '').trim();
+            if (!/^\d+$/.test(n)) return;
+            var z = zones[k];
+            if (!z) return;
+            var num = parseInt(n, 10);
+            var oldDesc = String(z.desc || '');
+            var newDesc = oldDesc.replace(/^\d+\s*人/, num + '人');
+            if (newDesc !== oldDesc) { z.desc = newDesc; changed++; }
+            var d = String(z.detail || '');
+            var nd = d.replace(/(<h4>当前规模<\/h4>)\s*\d+\s*人（[^）]*）/, function (_, a) { return a + num + ' 人（' + label + '）'; });
+            if (nd !== d) z.detail = nd;
+        });
+        var text = JSON.stringify(zones, null, 2);
+        $('batchZonesHint').textContent = '提交中…';
+        api('/data/zones.json', { method: 'PUT', body: { text: text, sha: state.batchZonesSha, message: '批量更新分区人数（' + state.user.username + '）' } }).then(function (r) {
+            state.batchZonesSha = r.sha;
+            $('batchZonesHint').textContent = '✓ 已提交（' + changed + ' 处人数变化），部署后生效';
+            msg('分区人数已提交，部署后生效', 'ok');
+        }).catch(function (e) {
+            $('batchZonesHint').textContent = '✗ ' + e.message;
+        });
+    }
+    function loadBatchSurvey() {
+        api('/data/surveys.json').then(function (r) {
+            var d = JSON.parse(r.text);
+            state.batchSurvey = d;
+            state.batchSurveySha = r.sha;
+            var rows = d.rows || [];
+            var last = rows[rows.length - 1] || ['', '', '', ''];
+            if ($('batchSurveyDate')) $('batchSurveyDate').value = last[0] || '';
+            if ($('batchSurveyMain')) $('batchSurveyMain').value = last[1] || '';
+            if ($('batchSurveyTotal')) $('batchSurveyTotal').value = last[2] || '';
+            if ($('batchSurveyNote')) $('batchSurveyNote').value = last[3] || '';
+        }).catch(function (e) {
+            if ($('batchSurveyHint')) $('batchSurveyHint').textContent = '读取失败：' + e.message;
+        });
+    }
+    function saveBatchSurvey() {
+        if (!state.batchSurvey) { msg('普查数据尚未读取', 'err'); return; }
+        var d = state.batchSurvey;
+        var row = [$('batchSurveyDate').value.trim(), $('batchSurveyMain').value.trim(), $('batchSurveyTotal').value.trim(), $('batchSurveyNote').value.trim()];
+        if (!row[0]) { msg('日期不能为空', 'err'); return; }
+        if (!Array.isArray(d.rows)) d.rows = [];
+        if (d.rows.length) d.rows[d.rows.length - 1] = row; else d.rows.push(row);
+        $('batchSurveyHint').textContent = '提交中…';
+        api('/data/surveys.json', { method: 'PUT', body: { text: JSON.stringify(d, null, 2), sha: state.batchSurveySha, message: '更新最新一次普查（' + state.user.username + '）' } }).then(function (r) {
+            state.batchSurveySha = r.sha;
+            $('batchSurveyHint').textContent = '✓ 已提交，部署后生效';
+            msg('最新普查行已提交，部署后生效', 'ok');
+        }).catch(function (e) {
+            $('batchSurveyHint').textContent = '✗ ' + e.message;
+        });
+    }
+    function parseBatchLines(text) {
+        var out = [];
+        String(text || '').split(/\r?\n/).forEach(function (line) {
+            line = line.trim();
+            if (!line) return;
+            var p = line.split(/\s*\|\s*/);
+            if (p.length >= 2) {
+                out.push([p[0].trim(), p.slice(1).join(' | ').trim()]);
+            } else {
+                var m = line.match(/^(\S+)\s+(.+)$/);
+                if (m) out.push([m[1].trim(), m[2].trim()]);
+            }
+        });
+        return out;
+    }
+    function batchAddNews() {
+        var lines = parseBatchLines($('batchNewsInput').value);
+        if (!lines.length) { msg('请输入至少一行：日期 | 标题', 'err'); return; }
+        var invalid = lines.filter(function (p) { return !/^\d{4}-\d{2}-\d{2}$/.test(p[0]) || !p[1]; });
+        if (invalid.length) { msg('日期格式应为 YYYY-MM-DD 且标题不能为空', 'err'); return; }
+        $('batchNewsHint').textContent = '读取中…';
+        api('/data/news.json').then(function (r) {
+            var news = JSON.parse(r.text);
+            var seen = {};
+            news.forEach(function (x) { seen[x.date + '|' + x.name] = true; });
+            var added = 0, skipped = 0;
+            lines.forEach(function (p) {
+                var key = p[0] + '|' + p[1];
+                if (seen[key]) { skipped++; return; }
+                seen[key] = true;
+                news.push({ date: p[0], name: p[1] });
+                added++;
+            });
+            news.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+            return api('/data/news.json', { method: 'PUT', body: { text: JSON.stringify(news, null, 2), sha: r.sha, message: '批量添加公告（' + state.user.username + '）' } }).then(function (res) {
+                $('batchNewsHint').textContent = '✓ 新增 ' + added + ' 条' + (skipped ? '，跳过重复 ' + skipped + ' 条' : '') + '；部署后生效';
+                $('batchNewsInput').value = '';
+                msg('公告已提交，部署后生效', 'ok');
+            });
+        }).catch(function (e) {
+            $('batchNewsHint').textContent = '✗ ' + e.message;
+        });
+    }
+    function batchAddTimeline() {
+        var lines = parseBatchLines($('batchTimelineInput').value);
+        if (!lines.length) { msg('请输入至少一行：时期 | 内容', 'err'); return; }
+        var invalid = lines.filter(function (p) { return !p[0] || !p[1]; });
+        if (invalid.length) { msg('每行都需要时期和内容', 'err'); return; }
+        $('batchTimelineHint').textContent = '读取中…';
+        api('/data/timeline.json').then(function (r) {
+            var timeline = JSON.parse(r.text);
+            if (!Array.isArray(timeline)) timeline = [];
+            lines.forEach(function (p) { timeline.push({ date: p[0], content: p[1], active: false }); });
+            return api('/data/timeline.json', { method: 'PUT', body: { text: JSON.stringify(timeline, null, 2), sha: r.sha, message: '批量添加大事记（' + state.user.username + '）' } }).then(function () {
+                $('batchTimelineHint').textContent = '✓ 已添加 ' + lines.length + ' 条；部署后生效';
+                $('batchTimelineInput').value = '';
+                msg('大事记已提交，部署后生效', 'ok');
+            });
+        }).catch(function (e) {
+            $('batchTimelineHint').textContent = '✗ ' + e.message;
+        });
+    }
+
     function readMediaImage(file, maxDim) {
         return new Promise(function (resolve, reject) {
             if (!file) return resolve('');
@@ -1932,12 +2079,14 @@
                 var t = btn.dataset.tab;
                 hide($('pageData'), t !== 'data');
                 hide($('pageMembers'), t !== 'members');
+                hide($('pageBatch'), t !== 'batch');
                 hide($('pageMedia'), t !== 'media');
                 hide($('pageHealth'), t !== 'health');
                 hide($('pageGuide'), t !== 'guide');
                 hide($('pageChangelog'), t !== 'changelog');
                 hide($('pageLog'), t !== 'log');
                 if (t === 'members') { loadMembers(); loadSessions(); loadTrash(); }
+                if (t === 'batch') { loadBatchZones(); loadBatchSurvey(); }
                 if (t === 'media') loadMedia();
                 if (t === 'health') runHealthCheck();
                 if (t === 'changelog') loadChangelog();
@@ -2049,6 +2198,11 @@
         $('btnReload').addEventListener('click', loadFileList);
         if ($('btnRunHealth')) $('btnRunHealth').addEventListener('click', runHealthCheck);
         if ($('btnMediaUpload')) $('btnMediaUpload').addEventListener('click', uploadMedia);
+        if ($('btnBatchZonesRefresh')) $('btnBatchZonesRefresh').addEventListener('click', loadBatchZones);
+        if ($('btnBatchZonesSave')) $('btnBatchZonesSave').addEventListener('click', saveBatchZones);
+        if ($('btnBatchSurveySave')) $('btnBatchSurveySave').addEventListener('click', saveBatchSurvey);
+        if ($('btnBatchNewsAdd')) $('btnBatchNewsAdd').addEventListener('click', batchAddNews);
+        if ($('btnBatchTimelineAdd')) $('btnBatchTimelineAdd').addEventListener('click', batchAddTimeline);
         if ($('btnExportAll')) $('btnExportAll').addEventListener('click', exportAllData);
         $('btnFormat').addEventListener('click', doFormat);
         $('btnCheck').addEventListener('click', doCheck);

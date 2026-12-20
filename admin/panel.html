@@ -5,8 +5,8 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta name="robots" content="noindex,nofollow"/>
 <title>新雨社 · 数据后台</title>
-<link href="../assets/css/themes.css?v=20261220l" rel="stylesheet"/>
-<link href="../assets/css/admin.css?v=20261220l" rel="stylesheet"/>
+<link href="../assets/css/themes.css?v=20261220m" rel="stylesheet"/>
+<link href="../assets/css/admin.css?v=20261220m" rel="stylesheet"/>
 </head>
 <body>
 
@@ -78,6 +78,7 @@
 
   <nav class="adm-tabs" id="tabBar">
     <button class="adm-tab active" data-tab="data">数据编辑</button>
+    <button class="adm-tab" data-tab="batch">批量处理</button>
     <button class="adm-tab" data-tab="media">媒体库</button>
     <button class="adm-tab" data-tab="health">发布体检</button>
     <button class="adm-tab" data-tab="members">成员管理</button>
@@ -153,6 +154,54 @@
   </div>
 
   <!-- ─── 成员管理 ─── -->
+  <div class="adm-page hide" id="pageBatch">
+    <section class="adm-card">
+      <h2>批量更新分区人数</h2>
+      <p class="card-note">读取 zones.json 中数字分区的当前人数；修改后一次保存，自动同步分区卡片 desc 与详情中的「当前规模」。</p>
+      <div class="mem-tools">
+        <label class="frow" style="flex:1;min-width:220px"><span>普查口径标签（写入详情）</span><input id="batchCensusLabel" value="第十二次普查，2026-12-19 19:20 口径"/></label>
+        <button class="btn small" id="btnBatchZonesRefresh" type="button">⟳ 重新读取</button>
+      </div>
+      <div id="batchZones" class="batch-zones"><p class="adm-note">读取中…</p></div>
+      <div class="mem-tools">
+        <button class="btn small primary" id="btnBatchZonesSave" type="button">保存分区人数</button>
+        <span class="adm-note" id="batchZonesHint"></span>
+      </div>
+    </section>
+    <section class="adm-card">
+      <h2>更新最新一次普查</h2>
+      <p class="card-note">修改 surveys.json 的最后一行；不会自动改 site.survey / ui 统计文案，需要时请到对应文件同步。</p>
+      <div class="batch-grid">
+        <label class="frow"><span>日期</span><input id="batchSurveyDate" placeholder="2026-12-19"/></label>
+        <label class="frow"><span>主编区合计</span><input id="batchSurveyMain" placeholder="14881"/></label>
+        <label class="frow"><span>全群系在册</span><input id="batchSurveyTotal" placeholder="18590"/></label>
+        <label class="frow"><span>备注</span><input id="batchSurveyNote" placeholder="结构为主编区序列 ＋ 外部/相关序列"/></label>
+      </div>
+      <div class="mem-tools">
+        <button class="btn small primary" id="btnBatchSurveySave" type="button">保存最新普查行</button>
+        <span class="adm-note" id="batchSurveyHint"></span>
+      </div>
+    </section>
+    <section class="adm-card">
+      <h2>批量添加公告</h2>
+      <p class="card-note">每行一条：<code>日期 | 标题</code>，例如 <code>2026-12-20 | 【12·20 通告】标题</code>；重复的日期+标题会跳过。</p>
+      <textarea id="batchNewsInput" rows="6" placeholder="2026-12-20 | 【12·20 通告】标题一&#10;2026-12-19 | 【12·19 通告】标题二"></textarea>
+      <div class="mem-tools">
+        <button class="btn small primary" id="btnBatchNewsAdd" type="button">添加到公告</button>
+        <span class="adm-note" id="batchNewsHint"></span>
+      </div>
+    </section>
+    <section class="adm-card">
+      <h2>批量添加大事记</h2>
+      <p class="card-note">每行一条：<code>时期 | 内容</code>，例如 <code>2026.12 变动 | 12 月……</code>。</p>
+      <textarea id="batchTimelineInput" rows="5" placeholder="2026.12 变动 | 12 月……"></textarea>
+      <div class="mem-tools">
+        <button class="btn small primary" id="btnBatchTimelineAdd" type="button">添加到大事件</button>
+        <span class="adm-note" id="batchTimelineHint"></span>
+      </div>
+    </section>
+  </div>
+
   <div class="adm-page hide" id="pageMedia">
     <section class="adm-card">
       <h2>媒体库 <span class="cnt" id="mediaCount">0</span></h2>
@@ -358,6 +407,7 @@
         <tr><td>密码规则</td><td>至少 8 位，含大小写字母、数字、符号中至少三类；「🎲 随机密码」可自动生成</td></tr>
         <tr><td>导出成员</td><td>成员管理 → 搜索/筛选 → ↓ 导出名单（CSV）</td></tr>
         <tr><td>媒体库</td><td>顶栏「媒体库」：上传图片获取路径；人物表单可直接「换头像」；横幅表单可「换图」</td></tr>
+        <tr><td>批量处理</td><td>顶栏「批量处理」：批量更新分区人数、更新最新普查行、批量添加公告与大事记</td></tr>
         <tr><td>预览前台</td><td>数据编辑工具栏「👁 预览」：新开页面显示当前未保存改动（本地预览，不影响线上）</td></tr>
         <tr><td>一键回滚</td><td>历史版本列表中点「回滚」：直接用该版本覆盖当前文件并提交一次新提交</td></tr>
         <tr><td>错误报告</td><td>页面顶部红条出现时点「复制」，把报告发给网站总长</td></tr>
@@ -414,6 +464,6 @@
   </div>
 </div>
 
-<script src="../assets/js/admin.js?v=20261220l"></script>
+<script src="../assets/js/admin.js?v=20261220m"></script>
 </body>
 </html>

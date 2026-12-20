@@ -547,3 +547,12 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: .7
 .media-actions { display: flex; gap: 4px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
 .media-actions button { border: 1px solid var(--border); background: var(--paper); color: var(--ink-secondary); border-radius: 99px; padding: 2px 8px; font-size: 10.5px; cursor: pointer; }
 .media-actions button:hover { border-color: var(--seal); color: var(--seal); }
+
+/* ═══════ 批量处理 ═══════ */
+.batch-zones { max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-s); padding: 6px 10px; background: var(--paper); }
+.batch-zones .form-row { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.batch-zones .form-row:last-child { border-bottom: none; }
+.batch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 10px; }
+.batch-grid .frow { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--ink-muted); }
+.batch-grid .frow input { border: 1px solid var(--border); border-radius: var(--radius-s); padding: 6px 9px; background: var(--paper-card); color: var(--ink); font-size: 12.5px; }
+#batchNewsInput, #batchTimelineInput { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-s); padding: 8px 10px; background: var(--paper-card); color: var(--ink); font-family: var(--font-mono); font-size: 12px; line-height: 1.7; margin-bottom: 10px; }
