@@ -759,6 +759,78 @@ async function appendAutoChangelog(ctx, file, message) {
   } catch (e) {}
 }
 
+/* ---------- 忘记密码 / 重置申请 ---------- */
+async function revokeUserSessions(env, username) {
+  try {
+    const list = await env.AUTH.list({ prefix: 'session:', limit: 1000 });
+    for (const k of list.keys) {
+      const sess = await kvGet(env, k.name);
+      if (sess && sess.username === username) await env.AUTH.delete(k.name);
+    }
+  } catch (e) {}
+}
+async function handleForgotPassword(ctx, body) {
+  const raw = String(body.username || '').trim();
+  if (!raw) return fail('请输入账号');
+  const password = String(body.password || '');
+  const pwErr = passwordProblem(password);
+  if (pwErr) return fail(pwErr);
+  let username = raw;
+  let u = await kvGet(ctx.env, 'user:' + username);
+  if (!u) {
+    const lower = raw.toLowerCase();
+    if (lower !== raw) { u = await kvGet(ctx.env, 'user:' + lower); if (u) username = lower; }
+  }
+  if (!u) return fail('账号不存在', 404);
+  if (u.status !== 'active') return fail('该账号当前不可用，请联系管理员', 403);
+  const salt = makeSalt();
+  const rec = {
+    username,
+    displayName: u.displayName || '',
+    salt,
+    passHash: await hashPassword(password, salt),
+    reason: String(body.reason || '').slice(0, 200),
+    created: Date.now()
+  };
+  await kvPut(ctx.env, 'reset:' + username, rec, 7 * 24 * 3600);
+  await auditLog(ctx.env, username, '申请重置密码', rec.reason || '忘记密码');
+  return json({ ok: true, message: '已提交密码重置申请，等待超级管理员审批' });
+}
+async function handleListResets(ctx) {
+  if (!isStaff(ctx.auth && ctx.auth.user)) return fail('需要超级管理员及以上权限', 403);
+  const list = await ctx.env.AUTH.list({ prefix: 'reset:', limit: 200 });
+  const out = [];
+  for (const k of list.keys) {
+    const rec = await kvGet(ctx.env, k.name);
+    if (rec) out.push({ username: rec.username, displayName: rec.displayName || '', reason: rec.reason || '', created: rec.created || 0 });
+  }
+  out.sort((a, b) => (b.created || 0) - (a.created || 0));
+  return json({ ok: true, requests: out });
+}
+async function handleResetApprove(ctx, body) {
+  if (!isStaff(ctx.auth && ctx.auth.user)) return fail('需要超级管理员及以上权限', 403);
+  const username = String(body.username || '').trim();
+  const rec = await kvGet(ctx.env, 'reset:' + username);
+  if (!rec) return fail('没有待处理的申请', 404);
+  const u = await kvGet(ctx.env, 'user:' + username);
+  if (!u) return fail('用户不存在', 404);
+  if (!canManage(ctx.auth.user, u.role)) return fail('无权处理该账号的密码重置', 403);
+  if (body.action === 'reject') {
+    await ctx.env.AUTH.delete('reset:' + username);
+    await auditLog(ctx.env, ctx.auth.user.username, '拒绝重置密码', username);
+    return json({ ok: true, message: '已拒绝 ' + username + ' 的密码重置申请' });
+  }
+  if (body.action !== 'approve') return fail('未知操作');
+  u.salt = rec.salt;
+  u.passHash = rec.passHash;
+  u.pwResetAt = Date.now();
+  await kvPut(ctx.env, 'user:' + username, u);
+  await ctx.env.AUTH.delete('reset:' + username);
+  await revokeUserSessions(ctx.env, username);
+  await auditLog(ctx.env, ctx.auth.user.username, '批准重置密码', username);
+  return json({ ok: true, message: '已重置 ' + username + ' 的密码，旧会话已下线' });
+}
+
 /* ---------- 路由 ---------- */
 export async function onRequest(context) {
   const { request, env } = context;
@@ -783,6 +855,7 @@ export async function onRequest(context) {
     if (path === 'register' && request.method === 'POST') return await handleRegister(context, body);
     if (path === 'login' && request.method === 'POST') return await handleLogin(context, body);
     if (path === 'members') return await handleMembers(context);
+    if (path === 'password/forgot' && request.method === 'POST') return await handleForgotPassword(context, body);
     const mMedia = path.match(/^media\/([A-Za-z0-9][A-Za-z0-9._-]{0,80})$/);
     if (mMedia && request.method === 'GET') return await handleMediaGet(context, mMedia[1]);
 
@@ -796,6 +869,8 @@ export async function onRequest(context) {
     if (path === 'media/delete' && request.method === 'POST') return await handleMediaDelete(context, body);
     if (path === 'logout' && request.method === 'POST') return await handleLogout(context);
     if (path === 'admin/requests') return await handleRequests(context);
+    if (path === 'admin/resets' && request.method === 'GET') return await handleListResets(context);
+    if (path === 'admin/reset-approve' && request.method === 'POST') return await handleResetApprove(context, body);
     if (path === 'admin/approve' && request.method === 'POST') return await handleApprove(context, body);
     if (path === 'admin/create' && request.method === 'POST') return await handleCreateUser(context, body);
     if (path === 'admin/users') return await handleListUsers(context);

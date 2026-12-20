@@ -195,7 +195,7 @@
 
     /* ---------- 登录 / 申请 ---------- */
     function showScreen(id) {
-        ['loginScreen', 'applyScreen'].forEach(function (k) { hide($(k), k !== id); });
+        ['loginScreen', 'applyScreen', 'resetScreen'].forEach(function (k) { hide($(k), k !== id); });
     }
 
     function doLogin() {
@@ -285,6 +285,30 @@
             })
             .catch(function (e) { $('applyErr').textContent = e.message; })
             .then(function () { $('applyBtn').disabled = false; });
+    }
+
+    function doResetRequest() {
+        var u = $('resetUser').value.trim();
+        var p = $('resetPass').value;
+        var p2 = $('resetPass2').value;
+        var reason = $('resetReason').value.trim();
+        var err = $('resetErr');
+        err.style.color = '';
+        if (!u || !p) { err.textContent = '账号和新密码都要填'; return; }
+        if (p !== p2) { err.textContent = '两次输入的新密码不一致'; return; }
+        var pwBad = passwordProblem(p);
+        if (pwBad) { err.textContent = pwBad; return; }
+        $('resetBtn').disabled = true;
+        err.textContent = '提交中…';
+        api('/password/forgot', { method: 'POST', body: { username: u, password: p, reason: reason } })
+            .then(function () {
+                err.style.color = '#2e7d32';
+                err.textContent = '申请已提交，等待超级管理员审批。审批通过后即可用新密码登录。';
+                $('resetPass').value = '';
+                $('resetPass2').value = '';
+            })
+            .catch(function (e) { err.textContent = e.message; })
+            .then(function () { $('resetBtn').disabled = false; });
     }
 
     function enterApp() {
@@ -2060,6 +2084,46 @@
     }
 
     /* ---------- 成员管理 ---------- */
+    function loadResetRequests() {
+        var box = $('resetReqList');
+        if (!box) return;
+        box.innerHTML = '<p class="adm-note">读取中…</p>';
+        api('/admin/resets').then(function (r) {
+            var list = r.requests || [];
+            $('resetReqCount').textContent = list.length;
+            if (!list.length) { box.innerHTML = '<p class="adm-note">暂无密码重置申请</p>'; return; }
+            box.innerHTML = list.map(function (x) {
+                var d = new Date(x.created || Date.now());
+                var p2 = function (n) { return String(n).padStart(2, '0'); };
+                var when = (d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+                return '<div class="mem-row"><b>' + esc(x.username) + '</b>' +
+                    '<span class="mem-date">' + esc(x.reason || '') + '</span><em>' + when + '</em>' +
+                    '<span class="mem-act" data-reset-approve="' + esc(x.username) + '">批准</span>' +
+                    '<span class="mem-act danger" data-reset-reject="' + esc(x.username) + '">拒绝</span></div>';
+            }).join('');
+            box.querySelectorAll('[data-reset-approve]').forEach(function (btn) {
+                btn.addEventListener('click', function () { resetReqAction(btn.dataset.resetApprove, 'approve'); });
+            });
+            box.querySelectorAll('[data-reset-reject]').forEach(function (btn) {
+                btn.addEventListener('click', function () { resetReqAction(btn.dataset.resetReject, 'reject'); });
+            });
+        }).catch(function (e) {
+            box.innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
+        });
+    }
+    function resetReqAction(username, action) {
+        var label = action === 'approve' ? '批准并重置' : '拒绝';
+        dialog({ title: label + '该密码重置申请？', body: username, okText: label, danger: action !== 'approve' }).then(function (yes) {
+            if (!yes) return;
+            api('/admin/reset-approve', { method: 'POST', body: { username: username, action: action } }).then(function (r) {
+                msg(r.message || '已处理', 'ok');
+                loadResetRequests();
+            }).catch(function (e) {
+                msg('处理失败：' + e.message, 'err');
+            });
+        });
+    }
+
     function loadMembers() {
         if (!state.user || !state.user.role) {
             $('userList').innerHTML = '<p class="adm-note">请先登录</p>';
@@ -2222,7 +2286,7 @@
                 hide($('pageGuide'), t !== 'guide');
                 hide($('pageChangelog'), t !== 'changelog');
                 hide($('pageLog'), t !== 'log');
-                if (t === 'members') { loadMembers(); loadSessions(); loadTrash(); }
+                if (t === 'members') { loadMembers(); loadSessions(); loadTrash(); loadResetRequests(); }
                 if (t === 'batch') { loadBatchZones(); loadBatchSurvey(); }
                 if (t === 'schedule') { if ($('schedDate') && !$('schedDate').value) $('schedDate').value = new Date().toISOString().slice(0, 10); loadSchedule(); }
                 if (t === 'media') loadMedia();
@@ -2239,6 +2303,9 @@
         $('loginPass').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
         $('applyBtn').addEventListener('click', doApply);
         $('altBtn').addEventListener('click', function () { showScreen('applyScreen'); });
+        $('forgotBtn').addEventListener('click', function () { showScreen('resetScreen'); });
+        $('resetBtn').addEventListener('click', doResetRequest);
+        $('resetBack').addEventListener('click', function () { showScreen('loginScreen'); });
         $('btnApplyAva').addEventListener('click', function () { $('applyAvaFile').click(); });
         $('applyAvaFile').addEventListener('change', function () {
             var f = this.files[0];

@@ -5,8 +5,8 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta name="robots" content="noindex,nofollow"/>
 <title>新雨社 · 数据后台</title>
-<link href="../assets/css/themes.css?v=20261220p" rel="stylesheet"/>
-<link href="../assets/css/admin.css?v=20261220p" rel="stylesheet"/>
+<link href="../assets/css/themes.css?v=20261220q" rel="stylesheet"/>
+<link href="../assets/css/admin.css?v=20261220q" rel="stylesheet"/>
 </head>
 <body>
 
@@ -23,6 +23,8 @@
     <div class="login-alt">
       <span>还没有账号？</span>
       <button class="linkbtn" id="altBtn" type="button">申请编辑权限</button>
+      <span style="margin-left:10px">·</span>
+      <button class="linkbtn" id="forgotBtn" type="button">忘记密码？</button>
     </div>
   </div>
   <div class="login-foot">
@@ -55,6 +57,26 @@
     <div class="login-alt">
       <span>已经有账号？</span>
       <button class="linkbtn" id="backLogin" type="button">返回登录</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ 忘记密码 ═══ -->
+<div class="login hide" id="resetScreen">
+  <div class="login-tag">密 码 重 置 申 请</div>
+  <div class="box" id="resetBox">
+    <h1>申请重置密码</h1>
+    <p>提交后由超级管理员审批；通过后新密码生效，旧密码和旧登录会话失效</p>
+    <input type="text" id="resetUser" placeholder="你的账号" autocomplete="username" spellcheck="false"/>
+    <input type="password" id="resetPass" placeholder="新密码：至少 8 位，三类字符" autocomplete="new-password"/>
+    <input type="password" id="resetPass2" placeholder="再输一次新密码" autocomplete="new-password"/>
+    <input type="text" id="resetReason" placeholder="申请说明（如：我是露西亚，忘记密码了）"/>
+    <button id="resetBtn">提 交 申 请</button>
+    <div class="login-err" id="resetErr"></div>
+    <div class="login-alt">
+      <span>想起来了？</span>
+      <button class="linkbtn" id="resetBack" type="button">返回登录</button>
     </div>
   </div>
 </div>
@@ -263,6 +285,12 @@
       <div id="reqList" class="mem-list"><p class="adm-note">尚未加载</p></div>
     </section>
 
+    <section class="adm-card" id="cardResets">
+      <h2>密码重置申请 <span class="cnt" id="resetReqCount">0</span></h2>
+      <p class="card-note">忘记密码的成员会在这里提交申请；批准后新密码生效并下线该账号所有旧会话。</p>
+      <div id="resetReqList" class="mem-list"><p class="adm-note">加载中…</p></div>
+    </section>
+
     <section class="adm-card" id="cardCreate">
       <h2>直接下发账号</h2>
       <p class="card-note">不想走申请流程时，直接给对方建一个账号，把账号密码私下告诉他即可。</p>
@@ -432,6 +460,7 @@
         <tr><td>数据授权</td><td>成员管理 → 管理角色成员行的「授权」：勾选可编辑文件；不勾选 = 全部日常数据</td></tr>
         <tr><td>密码规则</td><td>至少 8 位，含大小写字母、数字、符号中至少三类；「🎲 随机密码」可自动生成</td></tr>
         <tr><td>导出成员</td><td>成员管理 → 搜索/筛选 → ↓ 导出名单（CSV）</td></tr>
+        <tr><td>忘记密码</td><td>登录页点「忘记密码？」提交申请；管理员在成员管理 →「密码重置申请」批准或拒绝</td></tr>
         <tr><td>媒体库</td><td>顶栏「媒体库」：上传图片获取路径；人物表单可直接「换头像」；横幅表单可「换图」</td></tr>
         <tr><td>批量处理</td><td>顶栏「批量处理」：批量更新分区人数、更新最新普查行、批量添加公告与大事记</td></tr>
         <tr><td>草稿 / 定时</td><td>顶栏「草稿/定时」：新建草稿公告或定时公告；公告/大事记/事件中带 draft / publishAt 的条目会列在这里</td></tr>
@@ -492,6 +521,6 @@
   </div>
 </div>
 
-<script src="../assets/js/admin.js?v=20261220p"></script>
+<script src="../assets/js/admin.js?v=20261220q"></script>
 </body>
 </html>
