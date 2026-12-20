@@ -10,7 +10,7 @@ pairs = [
     ("people","people"),("zones","zones"),("events","events"),
     ("mod-list","modList"),("mod-timeline","modTimeline"),("wiki","wiki"),
     ("faq","faq"),("org","org"),("surveys","surveys"),
-    ("emergency","emergency"),("groups","groups"),("archive","archive"),
+    ("emergency","emergency"),("groups","groups"),("archive","archive"),("ui","ui"),
 ]
 out = ["/* 自动生成：本地/降级数据源。改完 data/*.json 后执行 sh tools/build-data.sh */",
        "window.__XY_DATA__ = window.__XY_DATA__ || {};"]

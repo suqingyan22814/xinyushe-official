@@ -67,7 +67,7 @@
     var FAIL_LIMIT = 5;
     var FILE_LIST = ['site', 'banner', 'news', 'timeline', 'people', 'zones', 'events',
         'mod-list', 'mod-timeline', 'wiki', 'faq', 'history-volumes', 'org',
-        'surveys', 'emergency', 'groups', 'archive', 'changelog', 'theme'];
+        'surveys', 'emergency', 'groups', 'archive', 'changelog', 'theme', 'ui'];
     /* 角色定义：owner=网站总长 > super=超级管理员 > editor=管理 > viewer=只读 */
     var ROLE_NAME = { owner: '网站总长', super: '超级管理员', editor: '管理', viewer: '只读' };
     var ROLE_RANK = { owner: 4, super: 3, editor: 2, viewer: 1 };
@@ -706,7 +706,7 @@
 
     /* ---------- 导出全部数据 ---------- */
     function exportAllData() {
-        var names = ['site', 'theme', 'banner', 'news', 'timeline', 'people', 'zones', 'events', 'mod-list', 'mod-timeline', 'wiki', 'faq', 'org', 'surveys', 'emergency', 'groups', 'archive', 'changelog', 'history-volumes'];
+        var names = ['site', 'theme', 'ui', 'banner', 'news', 'timeline', 'people', 'zones', 'events', 'mod-list', 'mod-timeline', 'wiki', 'faq', 'org', 'surveys', 'emergency', 'groups', 'archive', 'changelog', 'history-volumes'];
         Promise.all(names.map(function (n) {
             return api('/data/' + n + '.json').then(function (r) {
                 return { name: n, ok: true, data: JSON.parse(r.text) };
@@ -739,7 +739,7 @@
         $('healthTime').textContent = '';
         var results = [];
         function add(level, text) { results.push({ level: level, text: text }); }
-        var names = ['site', 'theme', 'banner', 'news', 'timeline', 'people', 'zones', 'events', 'mod-list', 'mod-timeline', 'wiki', 'faq', 'org', 'surveys', 'emergency', 'groups', 'archive', 'changelog', 'history-volumes'];
+        var names = ['site', 'theme', 'ui', 'banner', 'news', 'timeline', 'people', 'zones', 'events', 'mod-list', 'mod-timeline', 'wiki', 'faq', 'org', 'surveys', 'emergency', 'groups', 'archive', 'changelog', 'history-volumes'];
         var loads = names.map(function (n) {
             return api('/data/' + n + '.json').then(function (r) {
                 return { name: n, ok: true, data: JSON.parse(r.text) };
@@ -772,6 +772,12 @@
             var validStyle = ['seal', 'glass', 'a11y', 'mixed', 'flat', 'dark', 'swiss'];
             if (validStyle.indexOf(th.defaultStyle) < 0) add('warn', 'theme.json 的 defaultStyle 无效：' + (th.defaultStyle || '空'));
             else add('ok', '默认主题：' + th.defaultStyle + ' / ' + (th.defaultScheme === 'dark' ? '深色' : '浅色') + ' / 字号 ' + (th.defaultSize || 'md') + ' / 面板' + (th.showPanel === false ? '隐藏' : '显示'));
+
+            var ui = data.ui || {};
+            if (ui.statsTotal && String(ui.statsTotal) !== String(site.totalMembers)) add('warn', 'ui.json 统计人数（' + ui.statsTotal + '）与 site.totalMembers（' + site.totalMembers + '）不一致');
+            else if (ui.statsTotal) add('ok', '站点文案统计人数与 site.totalMembers 一致（' + ui.statsTotal + '）');
+            if (!ui.seoTitle || !ui.headerTitle) add('warn', 'ui.json 缺少 SEO 标题或门户标题');
+            else add('ok', '站点文案：标题 / 导航 / 统计 / 页脚已配置');
 
             var sv = data.surveys || {};
             var rows = sv.rows || [];
@@ -1208,6 +1214,50 @@
                 ['defaultSize', '默认字号', 'select', [['sm', '小'], ['md', '中'], ['lg', '大']]],
                 ['defaultMotion', '默认动效', 'select', [['on', '开启'], ['off', '减弱']]],
                 ['showPanel', '右下角风格面板', 'bool'],
+                ['updated', '更新时间', 'text']
+            ]
+        },
+        ui: {
+            label: '站点文案', type: 'kv',
+            fields: [
+                ['seoTitle', '浏览器标题 / SEO 标题', 'text'],
+                ['seoDescription', 'SEO 描述', 'textarea'],
+                ['seoKeywords', 'SEO 关键词', 'text'],
+                ['ogTitle', '分享标题（og:title）', 'text'],
+                ['ogDescription', '分享描述（og:description）', 'textarea'],
+                ['headerEyebrow', '页眉小标', 'text'],
+                ['headerTitle', '门户主标题', 'text'],
+                ['headerSubtitle', '门户副标题', 'text'],
+                ['navHome', '导航：首页总览', 'text'],
+                ['navHistory', '导航：群系沿革', 'text'],
+                ['navHall', '导航：历史馆', 'text'],
+                ['navZones', '导航：分区概览', 'text'],
+                ['navOrg', '导航：组织架构', 'text'],
+                ['navMod', '导航：MOD 开发中心', 'text'],
+                ['navPeople', '导航：人物列传', 'text'],
+                ['navWiki', '导航：社群百科', 'text'],
+                ['navRules', '导航：群务规章', 'text'],
+                ['navPlus', '导航：史料规章馆', 'text'],
+                ['navContact', '导航：对外合作', 'text'],
+                ['statsDateTag', '统计：数据截止标签', 'text'],
+                ['statsTotal', '统计：全域在册', 'text'],
+                ['statsTotalUnit', '统计：全域在册单位', 'text'],
+                ['statsTotalLabel', '统计：全域在册标签', 'text'],
+                ['statsTotalSub', '统计：全域在册副标', 'text'],
+                ['statsMain', '统计：一区规模', 'text'],
+                ['statsMainUnit', '统计：一区单位', 'text'],
+                ['statsMainLabel', '统计：一区标签', 'text'],
+                ['statsMainSub', '统计：一区副标', 'text'],
+                ['statsLines', '统计：治理分线', 'text'],
+                ['statsLinesUnit', '统计：治理分线单位', 'text'],
+                ['statsLinesLabel', '统计：治理分线标签', 'text'],
+                ['statsLinesSub', '统计：治理分线副标', 'text'],
+                ['statsZones', '统计：分区构成', 'text'],
+                ['statsZonesLabel', '统计：分区构成标签', 'text'],
+                ['statsZonesSub', '统计：分区构成副标', 'text'],
+                ['statsBreakdownHtml', '统计：分类明细（HTML）', 'textarea'],
+                ['statsNote', '统计：口径说明（HTML）', 'textarea'],
+                ['footerBottom', '页脚底部文案', 'text'],
                 ['updated', '更新时间', 'text']
             ]
         },

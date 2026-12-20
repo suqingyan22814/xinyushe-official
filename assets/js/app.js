@@ -15,7 +15,8 @@ appData = {
             surveys: {},
             emergency: {},
             groups: {},
-            archive: {}
+            archive: {},
+            ui: {}
         };
         function throttle(fn, delay = 100) {
             let lastTime = 0;
@@ -28,7 +29,7 @@ appData = {
             }
         }
         const SANITIZE_ALLOWED_TAGS = new Set(['B','STRONG','I','EM','U','BR','P','SPAN','DIV','UL','OL','LI','H4','H5','A']);
-        const SANITIZE_ALLOWED_ATTR = { A: ['href', 'target', 'rel'], DIV: ['class'], SPAN: ['style'], P: ['style'], H4: ['class'], H5: ['class'], UL: ['class'], LI: ['class'] };
+        const SANITIZE_ALLOWED_ATTR = { A: ['href', 'target', 'rel'], DIV: ['class'], SPAN: ['style', 'class'], P: ['style'], H4: ['class'], H5: ['class'], UL: ['class'], LI: ['class'] };
         const SANITIZE_STYLE_PROP_RE = /^(color|background-color|font-size|font-weight|line-height|margin(-\w+)?|padding(-\w+)?|text-align|text-indent|font-style)$/i;
         function sanitizeInlineStyle(styleStr) {
             return styleStr.split(';').map(rule => rule.trim()).filter(Boolean).filter(rule => {
@@ -76,7 +77,7 @@ appData = {
             walk(temp);
             return temp.innerHTML;
         }
-        const DATA_KEYS = ['site','banner','news','timeline','people','zones','events','modList','modTimeline','wiki','faq','historyVolumes','org','surveys','emergency','groups','archive'];
+        const DATA_KEYS = ['site','banner','news','timeline','people','zones','events','modList','modTimeline','wiki','faq','historyVolumes','org','surveys','emergency','groups','archive','ui'];
         function applyData(key, obj) { appData[key] = obj; }
         async function loadAllData() {
             let ready = false;
@@ -85,7 +86,7 @@ appData = {
                     siteRes, bannerRes, newsRes, timelineRes,
                     peopleRes, zonesRes, eventsRes, modListRes,
                     modTimelineRes, wikiRes, faqRes, historyRes, orgRes,
-                    surveysRes, emergencyRes, groupsRes, archiveRes
+                    surveysRes, emergencyRes, groupsRes, archiveRes, uiRes
                 ] = await Promise.all([
                     fetch('data/site.json'),
                     fetch('data/banner.json'),
@@ -103,9 +104,10 @@ appData = {
                     fetch('data/surveys.json'),
                     fetch('data/emergency.json'),
                     fetch('data/groups.json'),
-                    fetch('data/archive.json')
+                    fetch('data/archive.json'),
+                    fetch('data/ui.json')
                 ]);
-                const allRes = [siteRes, bannerRes, newsRes, timelineRes, peopleRes, zonesRes, eventsRes, modListRes, modTimelineRes, wikiRes, faqRes, historyRes, orgRes, surveysRes, emergencyRes, groupsRes, archiveRes];
+                const allRes = [siteRes, bannerRes, newsRes, timelineRes, peopleRes, zonesRes, eventsRes, modListRes, modTimelineRes, wikiRes, faqRes, historyRes, orgRes, surveysRes, emergencyRes, groupsRes, archiveRes, uiRes];
                 const failed = allRes.find(r => !r.ok);
                 if (failed) throw new Error('HTTP ' + failed.status + ' ' + failed.url);
                 appData.site = await siteRes.json();
@@ -125,6 +127,7 @@ appData = {
                 appData.emergency = await emergencyRes.json();
                 appData.groups = await groupsRes.json();
                 appData.archive = await archiveRes.json();
+                appData.ui = await uiRes.json();
                 ready = true;
             } catch (err) {
                 console.warn('fetch 数据失败（可能是 file:// 本地打开），尝试内置数据源:', err && err.message);
@@ -171,6 +174,7 @@ appData = {
         }
         function renderAll() {
             RENDER_ERRORS.length = 0;
+            safeRender('站点文案', renderUiConfig);
             safeRender('滚动公告', renderScrollNotice);
             safeRender('备案号', renderDocCode);
             safeRender('页脚', renderFooter);
@@ -381,6 +385,45 @@ appData = {
                 ? `<div class="gp-sub">对外互宣群系（${mu.length}）</div><div class="gp-list">${mu.map(item).join('')}</div>`
                 : '';
         }
+        function renderUiConfig() {
+            const ui = appData.ui || {};
+            if (!ui || !Object.keys(ui).length) return;
+            if (ui.seoTitle) document.title = ui.seoTitle;
+            const setMeta = (sel, val) => { if (!val) return; const el = document.querySelector(sel); if (el) el.setAttribute('content', val); };
+            setMeta('meta[name="description"]', ui.seoDescription);
+            setMeta('meta[name="keywords"]', ui.seoKeywords);
+            setMeta('meta[property="og:title"]', ui.ogTitle);
+            setMeta('meta[property="og:description"]', ui.ogDescription);
+            const setText = (id, val) => { if (!val) return; const el = document.getElementById(id); if (el) el.textContent = val; };
+            setText('siteEyebrow', ui.headerEyebrow);
+            setText('siteHeaderTitle', ui.headerTitle);
+            setText('siteHeaderSubtitle', ui.headerSubtitle);
+            const navMap = { home: 'navHome', history: 'navHistory', hall: 'navHall', zones: 'navZones', org: 'navOrg', mod: 'navMod', people: 'navPeople', wiki: 'navWiki', rules: 'navRules', plus: 'navPlus', contact: 'navContact' };
+            Object.keys(navMap).forEach(function (k) {
+                const el = document.querySelector('[data-nav="' + k + '"]');
+                if (el && ui[navMap[k]]) el.textContent = ui[navMap[k]];
+            });
+            const card = document.getElementById('stats');
+            if (card && ui.statsDateTag) {
+                const cell = function (num, unit, label, sub, small) {
+                    return '<div class="stat-cell"><span class="stat-num' + (small ? ' stat-num-sm' : '') + '">' +
+                        escapeHtml(String(num == null ? '' : num)) +
+                        '<span class="stat-unit">' + escapeHtml(String(unit || '')) + '</span></span>' +
+                        '<span class="stat-label">' + escapeHtml(String(label || '')) + '</span>' +
+                        '<span class="stat-sub">' + escapeHtml(String(sub || '')) + '</span></div>';
+                };
+                const cells = [
+                    cell(ui.statsTotal, ui.statsTotalUnit, ui.statsTotalLabel, ui.statsTotalSub, false),
+                    cell(ui.statsMain, ui.statsMainUnit, ui.statsMainLabel, ui.statsMainSub, false),
+                    cell(ui.statsLines, ui.statsLinesUnit, ui.statsLinesLabel, ui.statsLinesSub, true),
+                    cell(ui.statsZones, '', ui.statsZonesLabel, ui.statsZonesSub, true)
+                ].join('');
+                card.innerHTML = '<h2>全域数据总览 <span class="date-tag">' + escapeHtml(ui.statsDateTag) + '</span></h2>' +
+                    '<div class="stat-grid">' + cells + '</div>' +
+                    '<ul class="stat-breakdown">' + sanitizeHtml(ui.statsBreakdownHtml || '') + '</ul>' +
+                    '<p class="stat-note">' + sanitizeHtml(ui.statsNote || '') + '</p>';
+            }
+        }
         function renderScrollNotice() {
             document.getElementById('scrollNoticeText').textContent = appData.site.scrollNotice;
         }
@@ -426,8 +469,9 @@ appData = {
                     <p>本站尊重并遵守《中华人民共和国网络安全法》《中华人民共和国个人信息保护法》及相关网络内容管理规定，不发布、不传播违法违规信息；页面内容如与现行法律法规存在冲突，以法律法规为准，本站保留依规修改、删除相关内容的权利。</p>
                 </div>
             `;
+            const footBottom = (appData.ui && appData.ui.footerBottom) || '民间社群自治门户 · 非官方 · 仅供社群内部使用';
             document.querySelector('#footerBox').insertAdjacentHTML('beforeend', `
-                <div class="footer-bottom">© ${new Date().getFullYear()} ${s.maintainer || '新雨社群务统筹院'} · 民间社群自治门户 · 非官方 · 仅供社群内部使用</div>
+                <div class="footer-bottom">© ${new Date().getFullYear()} ${s.maintainer || '新雨社群务统筹院'} · ${escapeHtml(footBottom)}</div>
             `);
         }
         function renderBanner() {

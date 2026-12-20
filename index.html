@@ -10,9 +10,9 @@
 <meta content="雨群官方门户，MOD交流&amp;文游推演综合社群，全域在册18590人（第十二次普查，2026-12-19 19:20）；12·17 起群务统筹院为第一级中枢管理组" property="og:description"/>
 <meta content="website" property="og:type"/>
 <title>历史时代系列新雨社官方门户 | 雨群综合服务平台</title>
-<script src="assets/js/theme.js?v=20261220j"></script>
-<link rel="stylesheet" href="assets/css/themes.css?v=20261220j"/>
-<link rel="stylesheet" href="assets/css/base.css?v=20261220j"/>
+<script src="assets/js/theme.js?v=20261220k"></script>
+<link rel="stylesheet" href="assets/css/themes.css?v=20261220k"/>
+<link rel="stylesheet" href="assets/css/base.css?v=20261220k"/>
 </head>
 <body>
 <div class="gov-topbar">
@@ -34,9 +34,9 @@
 <img alt="雨群官方标志" onerror="this.src='data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHJlY3Qgd2lkdGg9IjYwIiBoZWlnaHQ9IjYwIiBmaWxsPSIjYTYxYjI5Ii8+PHRleHQgeD0iNTAlIiB5PSI1NSUiIGZvbnQtc2l6ZT0iMjQiIGZpbGw9IndoaXRlIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iU2ltU3VuIj7pm4DvvJo8L3RleHQ+PC9zdmc+';this.onerror=null;" src="logo-qunxi.webp"/>
 </div>
 <div class="header-title">
-<p class="eyebrow">民 间 社 群 · 自 治 门 户</p>
-<h1>历史时代系列新雨社官方门户</h1>
-<p>雨群综合服务平台｜MOD交流 &amp; 文游推演综合社群｜非官方机构·社群自治自律</p>
+<p class="eyebrow" id="siteEyebrow">民 间 社 群 · 自 治 门 户</p>
+<h1 id="siteHeaderTitle">历史时代系列新雨社官方门户</h1>
+<p id="siteHeaderSubtitle">雨群综合服务平台｜MOD交流 &amp; 文游推演综合社群｜非官方机构·社群自治自律</p>
 </div>
 <div aria-hidden="true" class="header-stamp">新雨社<br/>综合服务<br/>专用章</div>
 </div>
@@ -44,10 +44,10 @@
 <button aria-label="展开菜单" class="hamburger" id="hamburgerBtn">☰</button>
 <ul class="nav-main" id="navMain">
 <li class="nav-item active">
-<a href="#home">首页总览</a>
+<a href="#home" data-nav="home">首页总览</a>
 </li>
 <li class="nav-item">
-<a href="#history">群系沿革</a>
+<a href="#history" data-nav="history">群系沿革</a>
 <ul class="sub-nav">
 <li><a href="#history">草创酸菜时代（2022）</a></li>
 <li><a href="#history">鼎盛雨姐政委时代</a></li>
@@ -57,7 +57,7 @@
 </ul>
 </li>
 <li class="nav-item">
-<a href="#history-hall">历史馆</a>
+<a href="#history-hall" data-nav="hall">历史馆</a>
 <ul class="sub-nav">
 <li><a href="#history-full">编年通史全本</a></li>
 <li><a href="#events-special">重大事件专题</a></li>
@@ -66,7 +66,7 @@
 </ul>
 </li>
 <li class="nav-item">
-<a href="#zones">分区概览</a>
+<a href="#zones" data-nav="zones">分区概览</a>
 <ul class="sub-nav">
 <li><a href="#zones">主群一区/二区</a></li>
 <li><a href="#zones">三区至九区分区档案</a></li>
@@ -78,7 +78,7 @@
 </ul>
 </li>
 <li class="nav-item">
-<a href="#org-chart">组织架构</a>
+<a href="#org-chart" data-nav="org">组织架构</a>
 <ul class="sub-nav">
 <li><a href="#org-chart">第0级：青（挂职）·胡·游 + 靖枢堂（隐退）</a></li>
 <li><a href="#org-chart">第1级：群务统筹院（第一级中枢）</a></li>
@@ -87,7 +87,7 @@
 </ul>
 </li>
 <li class="nav-item">
-<a href="#mod">MOD开发中心</a>
+<a href="#mod" data-nav="mod">MOD开发中心</a>
 <ul class="sub-nav">
 <li><a href="#mod">君役天下（项目封存）</a></li>
 <li><a href="#mod">火燎之路（政策封禁）</a></li>
@@ -97,7 +97,7 @@
 </ul>
 </li>
 <li class="nav-item">
-<a href="#people">人物列传</a>
+<a href="#people" data-nav="people">人物列传</a>
 <ul class="sub-nav">
 <li><a href="#people">代总群主：胡安</a></li>
 <li><a href="#people">总管：游客</a></li>
@@ -107,7 +107,7 @@
 </ul>
 </li>
 <li class="nav-item">
-<a href="#wiki">社群百科</a>
+<a href="#wiki" data-nav="wiki">社群百科</a>
 <ul class="sub-nav">
 <li><a href="#wiki-base">基础概念词条</a></li>
 <li><a href="#wiki-org">组织架构详解</a></li>
@@ -117,13 +117,13 @@
 </ul>
 </li>
 <li class="nav-item">
-<a href="#wiki-rule">群务规章</a>
+<a href="#wiki-rule" data-nav="rules">群务规章</a>
 </li>
 <li class="nav-item">
-<a href="plus.html">史料规章馆</a>
+<a href="plus.html" data-nav="plus">史料规章馆</a>
 </li>
 <li class="nav-item">
-<a href="#contact">对外合作</a>
+<a href="#contact" data-nav="contact">对外合作</a>
 </li>
 </ul>
 <div class="nav-search"> <input autocomplete="off" id="searchInput" placeholder="搜索公告/人物/事件/分区/百科" type="text"/>
@@ -183,7 +183,7 @@
 </div>
 </div>
 <ul class="stat-breakdown">
-<li><span class="bk-badge solid">20</span><span class="bk-text">在编分区<span class="bk-note">一至七区 · 九至十五区 · 十七至二十二区；八区封存、十六区解散不计</span></span></li>
+<li><span class="bk-badge solid">20</span><span class="bk-text">在编分区<span class="bk-note">一至七区 · 九至十五区 · 十七至二十二区；八区封存、十六区编号封存不计</span></span></li>
 <li><span class="bk-badge">+2</span><span class="bk-text">封存区号<span class="bk-note">原八区（2025.3 起长期封存）· 原十六区（2026.12.19 起编号封存，已撤下群链接）</span></span></li>
 <li><span class="bk-badge">+7</span><span class="bk-text">外部 / 相关序列<span class="bk-note">姊妹群 454 · 特区 277 · 落日一群 988 · 历三一群 1000 · 德系一群 246 · 联机群 477 与 267</span></span></li>
 <li><span class="bk-badge">+3</span><span class="bk-text">治理分线<span class="bk-note">群务统筹院（第一级中枢，12·17 起）· 通报处（对外冻结）· 分区管理组（执行）</span></span></li>
@@ -356,8 +356,8 @@
 <footer id="footerBox">
 <div class="footer-inner"><p class="loading-placeholder">加载中...</p></div>
 </footer>
-<script src="data/data.js?v=20261220j"></script>
-<script src="assets/js/app.js?v=20261220j"></script>
+<script src="data/data.js?v=20261220k"></script>
+<script src="assets/js/app.js?v=20261220k"></script>
 <script data-tabbit-widget-diagnostics="true">
 (function(){
   if (window.__tabbitWidgetDiagnosticsInstalled) return;
