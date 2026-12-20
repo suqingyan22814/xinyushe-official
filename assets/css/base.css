@@ -1481,3 +1481,12 @@ img.mem-avatar { object-fit: cover; }
 .org-node.is-canceled { opacity: .55; border-style: dashed; }
 .org-badge.canceled { color: var(--ink-muted); border-color: var(--ink-muted); }
 .org-legend-swatch.sw-canceled { background: var(--ink-muted); }
+
+/* 对外联络冻结标注 */
+.frozen-item { color: var(--ink-muted); }
+.frozen-tag {
+    display: inline-block; margin-left: 6px; padding: 1px 7px;
+    font-size: 10.5px; line-height: 1.5; border: 1px solid var(--border);
+    border-radius: 99px; color: var(--ink-muted); background: var(--paper);
+    vertical-align: middle;
+}
