@@ -533,3 +533,17 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: .7
 
 .chg-section-title { font-size: 13px; color: var(--ink-muted); margin: 14px 0 6px; font-weight: 600; letter-spacing: .06em; }
 .chg-section-title:first-child { margin-top: 0; }
+
+/* ═══════ 媒体库 ═══════ */
+.media-upload { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
+.media-upload .frow { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--ink-muted); }
+.media-upload input[type="text"], .media-upload input:not([type]) { border: 1px solid var(--border); border-radius: var(--radius-s); padding: 6px 9px; background: var(--paper-card); color: var(--ink); font-size: 12.5px; }
+.media-upload input[type="file"] { font-size: 11px; }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 10px; }
+.media-item { border: 1px solid var(--border); border-radius: var(--radius-s); padding: 8px; background: var(--paper-card); text-align: center; }
+.media-item img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: var(--radius-s); background: var(--paper); display: block; }
+.media-name { font-size: 11px; word-break: break-all; margin-top: 6px; color: var(--ink); }
+.media-meta { font-size: 10px; color: var(--ink-muted); margin-top: 2px; }
+.media-actions { display: flex; gap: 4px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
+.media-actions button { border: 1px solid var(--border); background: var(--paper); color: var(--ink-secondary); border-radius: 99px; padding: 2px 8px; font-size: 10.5px; cursor: pointer; }
+.media-actions button:hover { border-color: var(--seal); color: var(--seal); }

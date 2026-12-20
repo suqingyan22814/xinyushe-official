@@ -29,6 +29,17 @@
   ],
   "admin": [
     {
+      "version": "v1.3",
+      "date": "2026-12-20",
+      "title": "媒体库与图片上传",
+      "items": [
+        "新增「媒体库」标签页：上传 PNG/JPEG/WebP，自动压缩为 WebP 存入 KV；支持预览、复制路径、删除",
+        "人物表单新增「换头像」按钮：上传后自动写入该人物的 img 字段",
+        "首页横幅表单新增「换图」按钮：上传后自动写入横幅的 src 字段",
+        "新增 Worker 接口：/api/media（列表）、/api/media/upload、/api/media/delete、/api/media/<name>（公开读取）"
+      ]
+    },
+    {
       "version": "v1.2",
       "date": "2026-12-20",
       "title": "主题管理",

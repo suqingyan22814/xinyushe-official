@@ -647,6 +647,71 @@ async function handleDataPut(ctx, file, body) {
   return json({ ok: true, sha: res && res.content && res.content.sha, commit: res && res.commit && res.commit.sha });
 }
 
+/* ---------- 媒体库（KV 存储图片） ---------- */
+function base64ToBytes(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+function safeMediaName(raw, ext) {
+  let base = String(raw || '').trim().replace(/\.[A-Za-z0-9]+$/, '');
+  base = base.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60);
+  if (!base) base = 'media-' + Date.now().toString(36);
+  return base + '.' + ext;
+}
+async function handleMediaGet(ctx, name) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(name)) return new Response('bad name', { status: 400 });
+  const rec = await kvGet(ctx.env, 'media:' + name);
+  if (!rec || !rec.data) return new Response('not found', { status: 404 });
+  return new Response(base64ToBytes(rec.data), { status: 200, headers: {
+    'Content-Type': rec.contentType || 'image/webp',
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Access-Control-Allow-Origin': '*'
+  }});
+}
+async function handleMediaList(ctx) {
+  if (!isStaff(ctx.auth && ctx.auth.user)) return fail('需要超级管理员及以上权限', 403);
+  const list = await ctx.env.AUTH.list({ prefix: 'media:', limit: 200 });
+  const items = [];
+  for (const k of list.keys) {
+    const rec = await kvGet(ctx.env, k.name);
+    if (!rec) continue;
+    const name = k.name.slice(6);
+    items.push({
+      name,
+      path: '/api/media/' + encodeURIComponent(name),
+      size: rec.size || 0,
+      contentType: rec.contentType || 'image/webp',
+      uploaded: rec.uploaded || 0,
+      by: rec.by || ''
+    });
+  }
+  items.sort((a, b) => (b.uploaded || 0) - (a.uploaded || 0));
+  return json({ ok: true, items });
+}
+async function handleMediaUpload(ctx, body) {
+  if (!isStaff(ctx.auth && ctx.auth.user)) return fail('需要超级管理员及以上权限', 403);
+  const m = String(body.data || '').match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) return fail('只支持 PNG / JPEG / WebP 图片');
+  if (m[2].length > 2 * 1024 * 1024) return fail('图片太大（上限约 1.5MB）', 413);
+  const ext = m[1] === 'jpeg' ? 'jpg' : m[1];
+  const name = safeMediaName(body.name, ext);
+  const size = Math.floor(m[2].length * 3 / 4);
+  const rec = { data: m[2], contentType: 'image/' + m[1], size, uploaded: Date.now(), by: ctx.auth.user.username };
+  await kvPut(ctx.env, 'media:' + name, rec);
+  await auditLog(ctx.env, ctx.auth.user.username, '上传媒体', name + '（' + Math.round(size / 1024) + 'KB）');
+  return json({ ok: true, name, path: '/api/media/' + encodeURIComponent(name), size, contentType: rec.contentType });
+}
+async function handleMediaDelete(ctx, body) {
+  if (!isStaff(ctx.auth && ctx.auth.user)) return fail('需要超级管理员及以上权限', 403);
+  const name = String(body.name || '').trim();
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(name)) return fail('媒体名称不合法');
+  await ctx.env.AUTH.delete('media:' + name);
+  await auditLog(ctx.env, ctx.auth.user.username, '删除媒体', name);
+  return json({ ok: true, message: '已删除 ' + name });
+}
+
 /* ---------- 路由 ---------- */
 export async function onRequest(context) {
   const { request, env } = context;
@@ -671,12 +736,17 @@ export async function onRequest(context) {
     if (path === 'register' && request.method === 'POST') return await handleRegister(context, body);
     if (path === 'login' && request.method === 'POST') return await handleLogin(context, body);
     if (path === 'members') return await handleMembers(context);
+    const mMedia = path.match(/^media\/([A-Za-z0-9][A-Za-z0-9._-]{0,80})$/);
+    if (mMedia && request.method === 'GET') return await handleMediaGet(context, mMedia[1]);
 
     const auth = await authUser(request, env);
     context.auth = auth;
 
     if (path === 'me') return await handleMe(context);
     if (path === 'history/full' && request.method === 'GET') return await handleHistoryFull(context);
+    if (path === 'media' && request.method === 'GET') return await handleMediaList(context);
+    if (path === 'media/upload' && request.method === 'POST') return await handleMediaUpload(context, body);
+    if (path === 'media/delete' && request.method === 'POST') return await handleMediaDelete(context, body);
     if (path === 'logout' && request.method === 'POST') return await handleLogout(context);
     if (path === 'admin/requests') return await handleRequests(context);
     if (path === 'admin/approve' && request.method === 'POST') return await handleApprove(context, body);

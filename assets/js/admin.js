@@ -1013,6 +1013,89 @@
         });
     }
 
+    function readMediaImage(file, maxDim) {
+        return new Promise(function (resolve, reject) {
+            if (!file) return resolve('');
+            var fr = new FileReader();
+            fr.onload = function () {
+                var img = new Image();
+                img.onload = function () {
+                    var w = img.width, h = img.height;
+                    var scale = Math.min(1, maxDim / Math.max(w, h));
+                    var cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+                    var canvas = document.createElement('canvas');
+                    canvas.width = cw; canvas.height = ch;
+                    canvas.getContext('2d').drawImage(img, 0, 0, cw, ch);
+                    resolve(canvas.toDataURL('image/webp', 0.86));
+                };
+                img.onerror = function () { reject(new Error('图片读取失败')); };
+                img.src = fr.result;
+            };
+            fr.onerror = function () { reject(new Error('文件读取失败')); };
+            fr.readAsDataURL(file);
+        });
+    }
+    function loadMedia() {
+        var grid = $('mediaGrid');
+        if (!grid) return;
+        grid.innerHTML = '<p class="adm-note">读取中…</p>';
+        api('/media').then(function (r) {
+            var items = r.items || [];
+            $('mediaCount').textContent = items.length;
+            if (!items.length) { grid.innerHTML = '<p class="adm-note">还没有上传过图片</p>'; return; }
+            grid.innerHTML = items.map(function (m) {
+                var d = new Date(m.uploaded || Date.now());
+                var date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                return '<div class="media-item"><img src="' + esc(m.path) + '" alt="' + esc(m.name) + '" loading="lazy">' +
+                    '<div class="media-name">' + esc(m.name) + '</div>' +
+                    '<div class="media-meta">' + Math.round((m.size || 0) / 1024) + ' KB · ' + date + '</div>' +
+                    '<div class="media-actions"><button data-copy-media="' + esc(m.path) + '">复制路径</button>' +
+                    '<button data-del-media="' + esc(m.name) + '">删除</button></div></div>';
+            }).join('');
+            grid.querySelectorAll('[data-copy-media]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var text = btn.dataset.copyMedia;
+                    try { navigator.clipboard.writeText(text); msg('已复制：' + text, 'ok'); }
+                    catch (e) { msg(text, 'warn'); }
+                });
+            });
+            grid.querySelectorAll('[data-del-media]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var name = btn.dataset.delMedia;
+                    dialog({ title: '删除这张图片？', body: name, okText: '删除', danger: true }).then(function (yes) {
+                        if (!yes) return;
+                        api('/media/delete', { method: 'POST', body: { name: name } }).then(function () {
+                            msg('已删除 ' + name, 'ok');
+                            loadMedia();
+                        }).catch(function (e) { msg('删除失败：' + e.message, 'err'); });
+                    });
+                });
+            });
+        }).catch(function (e) {
+            grid.innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
+        });
+    }
+    function uploadMedia() {
+        var input = $('mediaFile');
+        var f = input && input.files[0];
+        if (!f) { msg('先选择图片', 'err'); return; }
+        var hint = $('mediaHint');
+        if (hint) hint.textContent = '上传中…';
+        readMediaImage(f, 1400).then(function (dataURL) {
+            var name = ($('mediaName') && $('mediaName').value.trim()) || ('media-' + Date.now().toString(36));
+            return api('/media/upload', { method: 'POST', body: { name: name, data: dataURL } });
+        }).then(function (r) {
+            if (hint) hint.textContent = '✓ 已上传：' + r.path;
+            if (input) input.value = '';
+            if ($('mediaName')) $('mediaName').value = '';
+            loadMedia();
+            msg('图片已上传：' + r.path, 'ok');
+        }).catch(function (e) {
+            if (hint) hint.textContent = '✗ ' + e.message;
+            msg('上传失败：' + e.message, 'err');
+        });
+    }
+
     function renderMyProfile() {
         if (!state.user) return;
         var name = state.user.displayName || state.user.username;
@@ -1112,9 +1195,9 @@
         news: { label: '公告', type: 'list', fields: [['date', '日期', 'date'], ['name', '标题', 'text']] },
         timeline: { label: '大事记', type: 'list', fields: [['date', '时期', 'text'], ['content', '内容', 'textarea']] },
         'mod-timeline': { label: 'MOD 年表', type: 'list', fields: [['date', '时间', 'text'], ['name', '项目', 'text']] },
-        faq: { label: '常见问答', type: 'list', fields: [['question', '问题', 'text'], ['answer', '回答（可用 HTML）', 'textarea']] },
-        'mod-list': { label: 'MOD 项目', type: 'list', fields: [['name', '项目', 'text'], ['status', '状态', 'text']] },
-        banner: { label: '首页横幅', type: 'list', fields: [['type', '类型（text / image）', 'text'], ['text', '文字内容', 'textarea'], ['src', '图片路径', 'text'], ['alt', '图片说明', 'text']] },
+        faq: { label: '常见问答', type: 'list', sort: false, fields: [['question', '问题', 'text'], ['answer', '回答（可用 HTML）', 'textarea']] },
+        'mod-list': { label: 'MOD 项目', type: 'list', sort: false, fields: [['name', '项目', 'text'], ['status', '状态', 'text']] },
+        banner: { label: '首页横幅', type: 'list', sort: false, imageField: 'src', fields: [['type', '类型（text / image）', 'text'], ['text', '文字内容', 'textarea'], ['src', '图片路径', 'text'], ['alt', '图片说明', 'text']] },
         events: { label: '重大事件专题', type: 'object', keyLabel: '键', fields: [['name', '标题', 'text'], ['desc', '副标题', 'text']], extra: ['text'] },
         surveys: { label: '普查表', type: 'table' },
         theme: {
@@ -1146,7 +1229,8 @@
             label: '人物', type: 'object', keyLabel: 'ID',
             fields: [['name', '姓名', 'text'], ['post', '头衔', 'text']],
             extra: ['text'],
-            avatar: 'img'
+            avatar: 'img',
+            avatarUpload: true
         },
         zones: {
             label: '分区', type: 'object',
@@ -1328,11 +1412,13 @@
                 ? '<button class="form-del" data-detail="' + esc(k) + '" title="编辑' + extraLabel + '">' + extraLabel + '</button>' : '';
             var ava = '';
             if (kind.avatar && row[kind.avatar]) {
-                ava = '<img class="form-ava" src="../' + esc(row[kind.avatar]) + '" alt="" onerror="this.style.visibility=\'hidden\'">';
+                var avaSrc = /^(https?:|data:|\/)/.test(String(row[kind.avatar])) ? row[kind.avatar] : '../' + row[kind.avatar];
+                ava = '<img class="form-ava" src="' + esc(avaSrc) + '" alt="" onerror="this.style.visibility=\'hidden\'">';
             } else if (kind.avatar) {
                 ava = '<span class="form-ava blank">' + esc(String(row.name || k).slice(0, 1)) + '</span>';
             }
-            return '<div class="form-row">' + ava + '<div class="form-idx">' + esc(k) + '</div><div class="form-cell">' + cells + '</div>' + extraBtn + '</div>';
+            var upBtn = kind.avatarUpload ? '<button class="form-del" data-avup="' + esc(k) + '" title="上传新头像">换头像</button>' : '';
+            return '<div class="form-row">' + ava + '<div class="form-idx">' + esc(k) + '</div><div class="form-cell">' + cells + '</div>' + extraBtn + upBtn + '</div>';
         }).join('');
 
         list.querySelectorAll('input,select').forEach(function (el) {
@@ -1344,6 +1430,27 @@
             };
             el.addEventListener('input', h);
             el.addEventListener('change', h);
+        });
+        list.querySelectorAll('[data-avup]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var k = btn.dataset.avup;
+                var input = document.createElement('input');
+                input.type = 'file';
+                input.accept = 'image/png,image/jpeg,image/webp';
+                input.onchange = function () {
+                    var f = input.files[0];
+                    if (!f) return;
+                    readMediaImage(f, 200).then(function (dataURL) {
+                        return api('/media/upload', { method: 'POST', body: { name: k + '-avatar-' + Date.now().toString(36), data: dataURL } });
+                    }).then(function (r) {
+                        state.formObj[k].img = r.path;
+                        syncObjToJson();
+                        drawObjectRows();
+                        msg('头像已上传：' + r.path + '（记得保存）', 'ok');
+                    }).catch(function (e) { msg('头像上传失败：' + e.message, 'err'); });
+                };
+                input.click();
+            });
         });
         list.querySelectorAll('[data-detail]').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -1393,8 +1500,9 @@
                 }
                 return '<label class="frow"><span>' + label + '</span><input data-i="' + i + '" data-f="' + name + '" value="' + esc(val) + '"></label>';
             }).join('');
+            var imgBtn = kind.imageField ? '<button class="form-del" data-imgup="' + i + '" title="上传图片">换图</button>' : '';
             return '<div class="form-row"><div class="form-idx">' + (i + 1) + '</div><div class="form-cell">' + cells + '</div>' +
-                '<button class="form-del" data-i="' + i + '" title="删除这条">✕</button></div>';
+                imgBtn + '<button class="form-del" data-i="' + i + '" title="删除这条">✕</button></div>';
         }).join('');
 
         list.querySelectorAll('input,textarea').forEach(function (el) {
@@ -1404,6 +1512,29 @@
                 syncFormToJson();
             });
         });
+        if (kind.imageField) {
+            list.querySelectorAll('[data-imgup]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var i = +btn.dataset.imgup;
+                    var input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = 'image/png,image/jpeg,image/webp';
+                    input.onchange = function () {
+                        var f = input.files[0];
+                        if (!f) return;
+                        readMediaImage(f, 1400).then(function (dataURL) {
+                            return api('/media/upload', { method: 'POST', body: { name: 'banner-' + Date.now().toString(36), data: dataURL } });
+                        }).then(function (r) {
+                            state.formData[i][kind.imageField] = r.path;
+                            syncFormToJson();
+                            drawFormRows();
+                            msg('图片已上传并引用：' + r.path + '（记得保存）', 'ok');
+                        }).catch(function (e) { msg('图片上传失败：' + e.message, 'err'); });
+                    };
+                    input.click();
+                });
+            });
+        }
         list.querySelectorAll('.form-del').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 var i = +btn.dataset.i;
@@ -1421,10 +1552,13 @@
     }
 
     function syncFormToJson() {
-        // 按日期倒序，新的在上
-        state.formData.sort(function (a, b) {
-            return String(b[FORM_KINDS[state.formKey].fields[0][0]] || '').localeCompare(String(a[FORM_KINDS[state.formKey].fields[0][0]] || ''));
-        });
+        // 按日期倒序，新的在上（FAQ / MOD 项目 / 横幅保留原顺序）
+        var kind = FORM_KINDS[state.formKey];
+        if (kind.sort !== false) {
+            state.formData.sort(function (a, b) {
+                return String(b[kind.fields[0][0]] || '').localeCompare(String(a[kind.fields[0][0]] || ''));
+            });
+        }
         $('editor').value = JSON.stringify(state.formData, null, 2);
         msg('表单已同步到 JSON，记得保存', 'warn');
     }
@@ -1690,11 +1824,13 @@
                 var t = btn.dataset.tab;
                 hide($('pageData'), t !== 'data');
                 hide($('pageMembers'), t !== 'members');
+                hide($('pageMedia'), t !== 'media');
                 hide($('pageHealth'), t !== 'health');
                 hide($('pageGuide'), t !== 'guide');
                 hide($('pageChangelog'), t !== 'changelog');
                 hide($('pageLog'), t !== 'log');
                 if (t === 'members') { loadMembers(); loadSessions(); loadTrash(); }
+                if (t === 'media') loadMedia();
                 if (t === 'health') runHealthCheck();
                 if (t === 'changelog') loadChangelog();
                 if (t === 'log') loadAudit();
@@ -1804,6 +1940,7 @@
 
         $('btnReload').addEventListener('click', loadFileList);
         if ($('btnRunHealth')) $('btnRunHealth').addEventListener('click', runHealthCheck);
+        if ($('btnMediaUpload')) $('btnMediaUpload').addEventListener('click', uploadMedia);
         if ($('btnExportAll')) $('btnExportAll').addEventListener('click', exportAllData);
         $('btnFormat').addEventListener('click', doFormat);
         $('btnCheck').addEventListener('click', doCheck);
