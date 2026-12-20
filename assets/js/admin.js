@@ -509,9 +509,12 @@
         var av = m.avatar
             ? '<img class="mem-ava" src="' + m.avatar + '" alt="">'
             : '<span class="mem-ava initial">' + esc(shown.slice(0, 1).toUpperCase()) + '</span>';
+        var ll = m.lastLogin ? new Date(m.lastLogin) : null;
+        var llText = ll ? (ll.getFullYear() + '-' + String(ll.getMonth() + 1).padStart(2, '0') + '-' + String(ll.getDate()).padStart(2, '0')) : '';
         return '<div class="mem-row">' + av + '<b>' + esc(shown) + '</b>' +
             (m.displayName ? '<em>@' + esc(m.username) + '</em>' : '') +
-            '<em>' + role + '</em><span class="mem-date">' + date + '</span>' + acts + '</div>';
+            '<em>' + role + '</em><span class="mem-date">入 ' + date + '</span>' +
+            (llText ? '<span class="mem-date">最后 ' + llText + '</span>' : '') + acts + '</div>';
     }
 
     function bindMemberActions(box) {
@@ -742,7 +745,7 @@
                 return { name: n, ok: true, data: JSON.parse(r.text) };
             }).catch(function (e) { return { name: n, ok: false, error: e.message }; });
         });
-        var pageLoads = ['index.html', 'plus.html'].map(function (f) {
+        var pageLoads = ['index.html', 'plus.html', 'changelog.html'].map(function (f) {
             return fetch('../' + f).then(function (r) {
                 return r.text().then(function (t) { return { name: f, ok: r.ok, text: t }; });
             }).catch(function (e) { return { name: f, ok: false, error: e.message }; });
@@ -817,7 +820,9 @@
             var ar = data.archive || {};
             if (!ar.bulletins || !ar.bulletins.length) add('warn', 'archive.json 缺少公报'); else add('ok', '档案公报 ' + ar.bulletins.length + ' 篇');
             var ch = data.changelog || {};
-            if (!Array.isArray(ch.entries) || !ch.entries.length) add('warn', 'changelog.json 暂无更新日志'); else add('ok', '更新日志 ' + ch.entries.length + ' 条');
+            var chAdmin = (ch.admin || []).length, chSite = (ch.site || []).length;
+            if (!chAdmin && !chSite) add('warn', 'changelog.json 暂无更新日志');
+            else add('ok', '更新日志：网站 ' + chSite + ' 条 / 后台 ' + chAdmin + ' 条');
 
             var blob = JSON.stringify(data);
             ['能管但懒得管', '十六区已解散', '保留常务副总管职务', 'V1.48'].forEach(function (term) {
@@ -859,43 +864,79 @@
         api('/data/changelog.json').then(function (r) {
             var d = null;
             try { d = JSON.parse(r.text || '{}'); } catch (e) {}
-            var entries = (d && d.entries) || [];
-            $('changelogCount').textContent = entries.length;
-            if (!entries.length) { box.innerHTML = '<p class="adm-note">暂无记录</p>'; return; }
-            box.innerHTML = entries.map(function (e, i) {
-                return '<details class="chg-entry"' + (i === 0 ? ' open' : '') + '>' +
-                    '<summary><b>' + esc(e.version || '') + '</b>' +
-                    '<span class="chg-date">' + esc(e.date || '') + '</span>' +
-                    '<em class="chg-scope">' + esc(e.scope || '') + '</em>' +
-                    '<span class="chg-title">' + esc(e.title || '') + '</span></summary>' +
-                    '<ul>' + (e.items || []).map(function (it) { return '<li>' + esc(it) + '</li>'; }).join('') + '</ul>' +
-                    '</details>';
-            }).join('');
+            var admin = (d && d.admin) || [];
+            var site = (d && d.site) || [];
+            var total = admin.length + site.length;
+            $('changelogCount').textContent = total;
+            function block(list) {
+                if (!list.length) return '<p class="adm-note">暂无记录</p>';
+                return list.map(function (e, i) {
+                    return '<details class="chg-entry"' + (i === 0 ? ' open' : '') + '>' +
+                        '<summary><b>' + esc(e.version || '') + '</b>' +
+                        '<span class="chg-date">' + esc(e.date || '') + '</span>' +
+                        '<span class="chg-title">' + esc(e.title || '') + '</span></summary>' +
+                        '<ul>' + (e.items || []).map(function (it) { return '<li>' + esc(it) + '</li>'; }).join('') + '</ul>' +
+                        '</details>';
+                }).join('');
+            }
+            box.innerHTML = '<h3 class="chg-section-title">网站更新日志</h3>' + block(site) +
+                '<h3 class="chg-section-title">后台更新日志</h3>' + block(admin);
         }).catch(function (e) {
             box.innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
         });
     }
 
     /* ---------- 审计日志 ---------- */
+    function renderAudit() {
+        var box = $('auditList');
+        if (!box) return;
+        var logs = state.auditLogs || [];
+        var kw = ($('auditSearch') && $('auditSearch').value || '').trim().toLowerCase();
+        var list = logs.filter(function (x) {
+            if (!kw) return true;
+            return ((x.actor || '') + ' ' + (x.action || '') + ' ' + (x.detail || '')).toLowerCase().indexOf(kw) >= 0;
+        });
+        $('auditCount').textContent = logs.length + (kw && list.length !== logs.length ? ' / ' + list.length : '');
+        if (!logs.length) { box.innerHTML = '<p class="adm-note">暂无记录</p>'; return; }
+        if (!list.length) { box.innerHTML = '<p class="adm-note">没有符合条件的记录</p>'; return; }
+        box.innerHTML = list.map(function (x) {
+            var d = new Date(x.at);
+            var p2 = function (n) { return String(n).padStart(2, '0'); };
+            var when = (d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+            return '<div class="mem-row"><b>' + esc(x.actor) + '</b>' +
+                '<span class="mem-date">' + esc(x.action) + (x.detail ? ' · ' + esc(x.detail) : '') + '</span>' +
+                '<em>' + when + '</em></div>';
+        }).join('');
+    }
     function loadAudit() {
         var box = $('auditList');
         if (!box) return;
         box.innerHTML = '<p class="adm-note">读取中…</p>';
-        api('/admin/audit?limit=60').then(function (r) {
-            var logs = r.logs || [];
-            $('auditCount').textContent = logs.length;
-            if (!logs.length) { box.innerHTML = '<p class="adm-note">暂无记录</p>'; return; }
-            box.innerHTML = logs.map(function (x) {
-                var d = new Date(x.at);
-                var p2 = n => String(n).padStart(2, '0');
-                var when = (d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
-                return '<div class="mem-row"><b>' + esc(x.actor) + '</b>' +
-                    '<span class="mem-date">' + esc(x.action) + (x.detail ? ' · ' + esc(x.detail) : '') + '</span>' +
-                    '<em>' + when + '</em></div>';
-            }).join('');
+        api('/admin/audit?limit=200').then(function (r) {
+            state.auditLogs = r.logs || [];
+            renderAudit();
         }).catch(function (e) {
             box.innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
         });
+    }
+    function exportAuditCsv() {
+        var logs = state.auditLogs || [];
+        if (!logs.length) { msg('没有可导出的操作记录', 'err'); return; }
+        var lines = ['时间,账号,动作,详情'];
+        logs.forEach(function (x) {
+            var d = new Date(x.at);
+            var p2 = function (n) { return String(n).padStart(2, '0'); };
+            var when = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
+            var cell = function (s) { return '"' + String(s || '').replace(/"/g, '""') + '"'; };
+            lines.push([when, x.actor, x.action, x.detail || ''].map(cell).join(','));
+        });
+        var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'xinyushe-audit-' + new Date().toISOString().slice(0, 10) + '.csv';
+        document.body.appendChild(a); a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+        msg('已导出 ' + logs.length + ' 条操作记录', 'ok');
     }
 
     /* ---------- 成员搜索与筛选 ---------- */
@@ -924,12 +965,14 @@
     function exportMembers() {
         var list = state.memberList || [];
         if (!list.length) { dialog({ title: '没有可导出的成员', okText: '好' }); return; }
-        var head = ['账号', '显示名', '角色', '加入时间', '备注'];
+        var head = ['账号', '显示名', '角色', '加入时间', '最后登录', '备注'];
         var lines = [head.join(',')];
         list.forEach(function (m) {
             var d = new Date(m.joined || Date.now());
             var date = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-            lines.push([m.username, m.displayName || '', ROLE_NAME[m.role] || m.role, date, (m.note || '').replace(/,/g, '；')].join(','));
+            var ll = m.lastLogin ? new Date(m.lastLogin) : null;
+            var lld = ll ? (ll.getFullYear() + '-' + String(ll.getMonth() + 1).padStart(2, '0') + '-' + String(ll.getDate()).padStart(2, '0')) : '';
+            lines.push([m.username, m.displayName || '', ROLE_NAME[m.role] || m.role, date, lld, (m.note || '').replace(/,/g, '；')].join(','));
         });
         var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
         var a = document.createElement('a');
@@ -1645,6 +1688,8 @@
         if ($('memFilter')) $('memFilter').addEventListener('change', applyMemberFilter);
         if ($('btnExportMembers')) $('btnExportMembers').addEventListener('click', exportMembers);
         if ($('btnReloadAudit')) $('btnReloadAudit').addEventListener('click', loadAudit);
+        if ($('auditSearch')) $('auditSearch').addEventListener('input', renderAudit);
+        if ($('btnAuditExport')) $('btnAuditExport').addEventListener('click', exportAuditCsv);
         if ($('btnReloadSessions')) $('btnReloadSessions').addEventListener('click', loadSessions);
         if ($('btnReloadTrash')) $('btnReloadTrash').addEventListener('click', loadTrash);
         $('btnSelfPass').addEventListener('click', doSelfPassword);

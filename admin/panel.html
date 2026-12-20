@@ -5,8 +5,8 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta name="robots" content="noindex,nofollow"/>
 <title>新雨社 · 数据后台</title>
-<link href="../assets/css/themes.css?v=20261220d" rel="stylesheet"/>
-<link href="../assets/css/admin.css?v=20261220d" rel="stylesheet"/>
+<link href="../assets/css/themes.css?v=20261220e" rel="stylesheet"/>
+<link href="../assets/css/admin.css?v=20261220e" rel="stylesheet"/>
 </head>
 <body>
 
@@ -381,7 +381,9 @@
       <h2>后台操作记录 <span class="cnt" id="auditCount">0</span></h2>
       <p class="card-note">记录所有人的关键操作（登录、建号、改密、停用、提交数据），保留 90 天。</p>
       <div class="mem-tools">
+        <input id="auditSearch" placeholder="筛选账号 / 动作 / 详情…"/>
         <button class="btn small" id="btnReloadAudit">⟳ 刷新</button>
+        <button class="btn small" id="btnAuditExport">↓ 导出 CSV</button>
       </div>
       <div id="auditList" class="mem-list"><p class="adm-note">点「刷新」加载</p></div>
     </section>
@@ -393,6 +395,6 @@
   </div>
 </div>
 
-<script src="../assets/js/admin.js?v=20261220d"></script>
+<script src="../assets/js/admin.js?v=20261220e"></script>
 </body>
 </html>

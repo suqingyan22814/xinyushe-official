@@ -530,3 +530,6 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: .7
 .health-item.ok .h-ico { color: #2e7d32; }
 .health-item.warn .h-ico { color: #b26a00; }
 .health-item.err .h-ico { color: var(--seal); }
+
+.chg-section-title { font-size: 13px; color: var(--ink-muted); margin: 14px 0 6px; font-weight: 600; letter-spacing: .06em; }
+.chg-section-title:first-child { margin-top: 0; }

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-style="seal" data-scheme="light" data-size="md" data-motion="on">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<meta name="description" content="历史时代系列新雨社 · 网站与后台更新日志"/>
+<title>更新日志 · 历史时代系列新雨社</title>
+<script src="assets/js/theme.js?v=20261220e"></script>
+<link href="assets/css/themes.css?v=20261220e" rel="stylesheet"/>
+<link href="assets/css/base.css?v=20261220e" rel="stylesheet"/>
+<style>
+  .cl-wrap { max-width: 900px; margin: 26px auto; padding: 0 16px; }
+  .cl-wrap h1 { font-size: 30px; margin-bottom: 6px; color: var(--ink); }
+  .cl-sub { color: var(--ink-muted); font-size: 13px; margin-bottom: 24px; line-height: 1.8; }
+  .cl-sec { margin-top: 26px; }
+  .cl-sec h2 { font-size: 20px; border-left: 4px solid var(--seal); padding-left: 10px; margin-bottom: 12px; color: var(--ink); }
+  .cl-entry { border: 1px solid var(--border); background: var(--paper-card); border-radius: var(--radius-s); padding: 12px 16px; margin-bottom: 10px; }
+  .cl-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px; }
+  .cl-ver { font-family: var(--font-mono); color: var(--seal); font-weight: bold; font-size: 13px; }
+  .cl-date { font-size: 12px; color: var(--ink-muted); font-family: var(--font-mono); }
+  .cl-title { font-size: 15px; font-weight: 600; color: var(--ink); }
+  .cl-entry ul { margin: 6px 0 0 20px; font-size: 13px; line-height: 1.9; color: var(--ink-secondary); }
+  .cl-empty { color: var(--ink-muted); font-size: 13px; }
+  .cl-back { color: var(--seal); font-size: 13px; text-decoration: none; }
+</style>
+</head>
+<body>
+<div class="gov-topbar">
+  <span class="doc-code">更新日志</span>
+  <span class="top-links">
+    <a href="index.html">返回门户</a>
+    <a href="plus.html">史料规章馆</a>
+    <a href="admin/panel.html">成员后台</a>
+  </span>
+</div>
+<div class="cl-wrap">
+  <h1>更新日志</h1>
+  <p class="cl-sub">记录网站内容、样式与后台功能的历次更新。数据来自 <code>data/changelog.json</code>。</p>
+  <div id="clBox"><p class="cl-empty">加载中…</p></div>
+  <p style="margin-top:24px"><a class="cl-back" href="index.html">← 返回主门户</a></p>
+</div>
+<script>
+(function () {
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function block(list) {
+    if (!list || !list.length) return '<p class="cl-empty">暂无记录</p>';
+    return list.map(function (e) {
+      return '<div class="cl-entry">' +
+        '<div class="cl-head"><span class="cl-ver">' + esc(e.version || '') + '</span>' +
+        '<span class="cl-date">' + esc(e.date || '') + '</span>' +
+        '<span class="cl-title">' + esc(e.title || '') + '</span></div>' +
+        '<ul>' + (e.items || []).map(function (it) { return '<li>' + esc(it) + '</li>'; }).join('') + '</ul>' +
+        '</div>';
+    }).join('');
+  }
+  fetch('data/changelog.json').then(function (r) { return r.json(); }).then(function (d) {
+    var site = (d && d.site) || [];
+    var admin = (d && d.admin) || [];
+    document.getElementById('clBox').innerHTML =
+      '<section class="cl-sec"><h2>网站更新日志</h2>' + block(site) + '</section>' +
+      '<section class="cl-sec"><h2>后台更新日志</h2>' + block(admin) + '</section>';
+  }).catch(function (e) {
+    document.getElementById('clBox').innerHTML = '<p class="cl-empty">读取失败：' + esc(e.message) + '</p>';
+  });
+})();
+</script>
+</body>
+</html>

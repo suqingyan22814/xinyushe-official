@@ -412,6 +412,7 @@ appData = {
                         <h5>快速入口</h5>
                         <ul>
                             <li><a href="plus.html">史料规章馆（群史全卷·规章全集）</a></li>
+                            <li><a href="changelog.html">更新日志</a></li>
                             <li><a href="#wiki-rule">群规章程</a></li>
                             <li><a href="#contact">联络部</a></li>
                             <li><a href="#zones">分区入口</a></li>

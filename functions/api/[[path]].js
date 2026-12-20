@@ -251,6 +251,8 @@ async function handleLogin(ctx, body) {
     return json({ ok: false, error: '账号或密码不正确', left: Math.max(0, FAIL_LIMIT - st.count) }, 401);
   }
   await clearFail(env, ip);
+  user.lastLogin = Date.now();
+  await kvPut(env, 'user:' + username, user);
   const token = makeToken();
   const expires = Date.now() + 7 * 24 * 3600 * 1000;
   const ua = String(ctx.request.headers.get('User-Agent') || '').slice(0, 200);
@@ -359,6 +361,7 @@ async function handleListUsers(ctx) {
       ...publicUser(u), status: u.status,
       approvedBy: u.approvedBy || '',
       deletedAt: u.deletedAt || 0,
+      lastLogin: u.lastLogin || 0,
       scope: u.scope || []
     });
   }
