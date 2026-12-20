@@ -745,7 +745,7 @@
                 return { name: n, ok: true, data: JSON.parse(r.text) };
             }).catch(function (e) { return { name: n, ok: false, error: e.message }; });
         });
-        var pageLoads = ['index.html', 'plus.html', 'changelog.html'].map(function (f) {
+        var pageLoads = ['index.html', 'plus.html'].map(function (f) {
             return fetch('../' + f).then(function (r) {
                 return r.text().then(function (t) { return { name: f, ok: r.ok, text: t }; });
             }).catch(function (e) { return { name: f, ok: false, error: e.message }; });
@@ -824,7 +824,9 @@
             if (!chAdmin && !chSite) add('warn', 'changelog.json 暂无更新日志');
             else add('ok', '更新日志：网站 ' + chSite + ' 条 / 后台 ' + chAdmin + ' 条');
 
-            var blob = JSON.stringify(data);
+            var oldData = {};
+            Object.keys(data).forEach(function (k) { if (k !== 'changelog') oldData[k] = data[k]; });
+            var blob = JSON.stringify(oldData);
             ['能管但懒得管', '十六区已解散', '保留常务副总管职务', 'V1.48'].forEach(function (term) {
                 if (blob.indexOf(term) >= 0) add('warn', '数据中仍出现旧文案：' + term);
             });
