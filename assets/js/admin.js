@@ -392,7 +392,8 @@
         state.files.forEach(function (f) {
             var name = f.name, key = name.replace(/\.json$/i, '');
             var li = document.createElement('li');
-            var locked = state.user && state.user.role !== 'super' && DAILY_ALLOW.indexOf(key) < 0;
+            var role = state.user ? state.user.role : '';
+            var locked = role === 'owner' ? false : (key === 'changelog' ? true : (role === 'super' ? false : DAILY_ALLOW.indexOf(key) < 0));
             li.textContent = key + (locked ? ' 🔒' : '');
             if (f.size) {
                 var sz = document.createElement('span');
@@ -831,9 +832,9 @@
             var ar = data.archive || {};
             if (!ar.bulletins || !ar.bulletins.length) add('warn', 'archive.json 缺少公报'); else add('ok', '档案公报 ' + ar.bulletins.length + ' 篇');
             var ch = data.changelog || {};
-            var chAdmin = (ch.admin || []).length, chSite = (ch.site || []).length;
-            if (!chAdmin && !chSite) add('warn', 'changelog.json 暂无更新日志');
-            else add('ok', '更新日志：网站 ' + chSite + ' 条 / 后台 ' + chAdmin + ' 条');
+            var chAdmin = (ch.admin || []).length, chSite = (ch.site || []).length, chAuto = (ch.auto || []).length;
+            if (!chAdmin && !chSite && !chAuto) add('warn', 'changelog.json 暂无更新日志');
+            else add('ok', '更新日志：网站 ' + chSite + ' 条 / 后台 ' + chAdmin + ' 条 / 自动 ' + chAuto + ' 条');
 
             var oldData = {};
             Object.keys(data).forEach(function (k) { if (k !== 'changelog') oldData[k] = data[k]; });
@@ -879,7 +880,8 @@
             try { d = JSON.parse(r.text || '{}'); } catch (e) {}
             var admin = (d && d.admin) || [];
             var site = (d && d.site) || [];
-            var total = admin.length + site.length;
+            var auto = (d && d.auto) || [];
+            var total = admin.length + site.length + auto.length;
             $('changelogCount').textContent = total;
             function block(list) {
                 if (!list.length) return '<p class="adm-note">暂无记录</p>';
@@ -893,7 +895,8 @@
                 }).join('');
             }
             box.innerHTML = '<h3 class="chg-section-title">网站更新日志</h3>' + block(site) +
-                '<h3 class="chg-section-title">后台更新日志</h3>' + block(admin);
+                '<h3 class="chg-section-title">后台更新日志</h3>' + block(admin) +
+                '<h3 class="chg-section-title">自动更新记录</h3>' + block(auto);
         }).catch(function (e) {
             box.innerHTML = '<p class="adm-note">读取失败：' + esc(e.message) + '</p>';
         });

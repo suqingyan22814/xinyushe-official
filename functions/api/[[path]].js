@@ -18,6 +18,20 @@ function json(data, status = 200) {
 }
 function fail(msg, status = 400) { return json({ ok: false, error: msg }, status); }
 
+/* ---------- UTF-8 base64 ---------- */
+function toBase64Utf8(s) {
+  const bytes = new TextEncoder().encode(String(s));
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function fromBase64Utf8(b64) {
+  const bin = atob(String(b64 || '').replace(/\s+/g, ''));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
 /* 用户名：中英文、数字、下划线、连字符，2–20 位 */
 function validUsername(u) {
   return /^[\u4e00-\u9fa5A-Za-z0-9_-]{2,20}$/.test(String(u || ''));
@@ -632,6 +646,7 @@ async function handleDataPut(ctx, file, body) {
   if (scope && scope.length && scope.indexOf(key) < 0) {
     return fail('你只被授权编辑：' + scope.join('、'), 403);
   }
+  if (key === 'changelog' && role !== 'owner') return fail('更新日志仅网站总长可手动修改', 403);
   const text = String(body.text || '');
   try { JSON.parse(text); } catch (e) { return fail('JSON 语法错误：' + e.message); }
   const dir = ctx.env.GITHUB_DIR || 'data';
@@ -644,6 +659,9 @@ async function handleDataPut(ctx, file, body) {
   if (body.sha) payload.sha = body.sha;
   const res = await ghApi(ctx.env, path, { method: 'PUT', body: payload });
   await auditLog(ctx.env, ctx.auth.user.username, '提交数据', file + '（' + text.length + ' 字节）');
+  if (role !== 'owner' && key !== 'changelog') {
+    await appendAutoChangelog(ctx, file, body.message || ('更新 ' + dir + '/' + file));
+  }
   return json({ ok: true, sha: res && res.content && res.content.sha, commit: res && res.commit && res.commit.sha });
 }
 
@@ -710,6 +728,35 @@ async function handleMediaDelete(ctx, body) {
   await ctx.env.AUTH.delete('media:' + name);
   await auditLog(ctx.env, ctx.auth.user.username, '删除媒体', name);
   return json({ ok: true, message: '已删除 ' + name });
+}
+
+/* ---------- 自动更新日志（非网站总长的数据提交） ---------- */
+async function appendAutoChangelog(ctx, file, message) {
+  try {
+    const dir = ctx.env.GITHUB_DIR || 'data';
+    const path = `/repos/${ctx.env.GITHUB_REPO}/contents/${dir}/changelog.json`;
+    const cur = await ghApi(ctx.env, path, { method: 'GET' });
+    let doc = {};
+    try { doc = JSON.parse(fromBase64Utf8(cur.content)); } catch (e) {}
+    if (!Array.isArray(doc.auto)) doc.auto = [];
+    const d = new Date(Date.now() + 8 * 3600 * 1000);
+    const p2 = n => String(n).padStart(2, '0');
+    const stamp = `${d.getUTCFullYear()}-${p2(d.getUTCMonth() + 1)}-${p2(d.getUTCDate())} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`;
+    doc.auto.unshift({
+      version: '自动',
+      date: stamp,
+      title: ctx.auth.user.username + ' 更新了 ' + file,
+      items: [message || ('提交 ' + dir + '/' + file)]
+    });
+    doc.auto = doc.auto.slice(0, 100);
+    doc.updated = stamp;
+    await ghApi(ctx.env, path, { method: 'PUT', body: {
+      message: '自动更新日志：' + ctx.auth.user.username + ' 更新 ' + file,
+      content: toBase64Utf8(JSON.stringify(doc, null, 2)),
+      branch: ctx.env.GITHUB_BRANCH || 'main',
+      sha: cur.sha
+    } });
+  } catch (e) {}
 }
 
 /* ---------- 路由 ---------- */
