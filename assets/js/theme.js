@@ -274,6 +274,12 @@
     apply(read());
   }
   function loadSiteTheme() {
+    if (/[?&]preview=1/.test(location.search || '')) {
+      try {
+        var pv = window.localStorage.getItem('xinyushe-preview:theme.json');
+        if (pv) { siteTheme = JSON.parse(pv); return Promise.resolve(); }
+      } catch (e) {}
+    }
     if (!window.fetch) return Promise.resolve();
     return fetch('data/theme.json', { cache: 'no-cache' })
       .then(function (r) { return r.ok ? r.json() : null; })

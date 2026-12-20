@@ -5,8 +5,8 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta name="robots" content="noindex,nofollow"/>
 <title>新雨社 · 数据后台</title>
-<link href="../assets/css/themes.css?v=20261220k" rel="stylesheet"/>
-<link href="../assets/css/admin.css?v=20261220k" rel="stylesheet"/>
+<link href="../assets/css/themes.css?v=20261220l" rel="stylesheet"/>
+<link href="../assets/css/admin.css?v=20261220l" rel="stylesheet"/>
 </head>
 <body>
 
@@ -117,6 +117,7 @@
             <button class="btn small" id="btnFormat">≡ 格式化</button>
             <button class="btn small" id="btnCheck">✓ 校验</button>
             <button class="btn small" id="btnDownload">↓ 导出</button>
+            <button class="btn small" id="btnPreview">👁 预览</button>
             <button class="btn small" id="btnHistory">🕘 历史版本</button>
             <button class="btn small" id="btnFormToggle">▤ 表单视图</button>
           </div>
@@ -134,7 +135,7 @@
         <div class="adm-history hide" id="historyBox">
           <div class="hist-head">
             <b>历史版本</b>
-            <span class="hist-tip">点选任一版本可载入对照，确认后点「保存并提交」即回滚</span>
+            <span class="hist-tip">点选任一版本可载入对照；直接点「回滚」则一键覆盖并提交</span>
             <button class="btn small" id="btnHistoryClose">收起</button>
           </div>
           <div class="hist-list" id="historyList"></div>
@@ -357,6 +358,8 @@
         <tr><td>密码规则</td><td>至少 8 位，含大小写字母、数字、符号中至少三类；「🎲 随机密码」可自动生成</td></tr>
         <tr><td>导出成员</td><td>成员管理 → 搜索/筛选 → ↓ 导出名单（CSV）</td></tr>
         <tr><td>媒体库</td><td>顶栏「媒体库」：上传图片获取路径；人物表单可直接「换头像」；横幅表单可「换图」</td></tr>
+        <tr><td>预览前台</td><td>数据编辑工具栏「👁 预览」：新开页面显示当前未保存改动（本地预览，不影响线上）</td></tr>
+        <tr><td>一键回滚</td><td>历史版本列表中点「回滚」：直接用该版本覆盖当前文件并提交一次新提交</td></tr>
         <tr><td>错误报告</td><td>页面顶部红条出现时点「复制」，把报告发给网站总长</td></tr>
       </table>
 
@@ -411,6 +414,6 @@
   </div>
 </div>
 
-<script src="../assets/js/admin.js?v=20261220k"></script>
+<script src="../assets/js/admin.js?v=20261220l"></script>
 </body>
 </html>

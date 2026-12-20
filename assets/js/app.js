@@ -78,6 +78,33 @@ appData = {
             return temp.innerHTML;
         }
         const DATA_KEYS = ['site','banner','news','timeline','people','zones','events','modList','modTimeline','wiki','faq','historyVolumes','org','surveys','emergency','groups','archive','ui'];
+        const PREVIEW = /[?&]preview=1/.test(location.search || '');
+        const PREVIEW_MAP = {
+            'site.json': 'site', 'banner.json': 'banner', 'news.json': 'news', 'timeline.json': 'timeline',
+            'people.json': 'people', 'zones.json': 'zones', 'events.json': 'events', 'mod-list.json': 'modList',
+            'mod-timeline.json': 'modTimeline', 'wiki.json': 'wiki', 'faq.json': 'faq',
+            'history-volumes.json': 'historyVolumes', 'org.json': 'org', 'surveys.json': 'surveys',
+            'emergency.json': 'emergency', 'groups.json': 'groups', 'archive.json': 'archive', 'ui.json': 'ui'
+        };
+        function applyPreviewOverrides() {
+            if (!PREVIEW) return;
+            Object.keys(PREVIEW_MAP).forEach(function (file) {
+                var raw = null;
+                try { raw = localStorage.getItem('xinyushe-preview:' + file); } catch (e) {}
+                if (!raw) return;
+                try { appData[PREVIEW_MAP[file]] = JSON.parse(raw); } catch (e) {}
+            });
+        }
+        function showPreviewBar() {
+            if (!PREVIEW || document.getElementById('previewBar')) return;
+            var bar = document.createElement('div');
+            bar.id = 'previewBar';
+            bar.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:10001;background:#1d3557;color:#fff;font-size:12px;line-height:1.7;padding:6px 12px;text-align:center;box-shadow:0 -2px 10px rgba(0,0,0,.25);';
+            var file = '当前文件';
+            try { file = localStorage.getItem('xinyushe-preview-file') || file; } catch (e) {}
+            bar.innerHTML = '预览模式 · 正在显示「' + escapeHtml(file) + '」的未发布改动 · <a href="' + location.pathname + '" style="color:#ffd27a">退出预览</a>';
+            document.body.appendChild(bar);
+        }
         function applyData(key, obj) { appData[key] = obj; }
         async function loadAllData() {
             let ready = false;
@@ -128,12 +155,14 @@ appData = {
                 appData.groups = await groupsRes.json();
                 appData.archive = await archiveRes.json();
                 appData.ui = await uiRes.json();
+                applyPreviewOverrides();
                 ready = true;
             } catch (err) {
                 console.warn('fetch 数据失败（可能是 file:// 本地打开），尝试内置数据源:', err && err.message);
                 const bundle = window.__XY_DATA__;
                 if (bundle && DATA_KEYS.every(k => bundle[k] !== undefined)) {
                     DATA_KEYS.forEach(k => applyData(k, bundle[k]));
+                    applyPreviewOverrides();
                     console.info('已使用内置数据源渲染（file:// 模式）');
                     ready = true;
                 } else {
@@ -1159,6 +1188,7 @@ appData = {
         }
         document.addEventListener('DOMContentLoaded', () => {
             // 主题由 assets/js/theme.js 统一初始化
+            showPreviewBar();
             initHamburger();
             layoutNavSearch();
             window.matchMedia('(max-width: 768px)').addEventListener('change', layoutNavSearch);

@@ -637,7 +637,7 @@ async function handleDataPut(ctx, file, body) {
   const dir = ctx.env.GITHUB_DIR || 'data';
   const path = `/repos/${ctx.env.GITHUB_REPO}/contents/${dir}/${file}`;
   const payload = {
-    message: `更新 ${dir}/${file}（${ctx.auth.user.username}）`,
+    message: body.message ? String(body.message).slice(0, 160) : `更新 ${dir}/${file}（${ctx.auth.user.username}）`,
     content: btoa(String.fromCharCode(...new TextEncoder().encode(text))),
     branch: ctx.env.GITHUB_BRANCH || 'main'
   };

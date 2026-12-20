@@ -1648,12 +1648,18 @@
                     '<span class="hist-sha">' + esc(c.short) + '</span>' +
                     '<span class="hist-msg">' + esc(c.message || '(无提交信息)') + '</span>' +
                     '<span class="hist-date">' + when + '</span>' +
-                    (i === 0 ? '<span class="hist-cur">当前</span>' : '<span class="hist-act">载入</span>') +
+                    (i === 0 ? '<span class="hist-cur">当前</span>' : '<span class="hist-act">载入</span><button class="form-del" data-rollback="' + esc(c.sha) + '" data-short="' + esc(c.short || '') + '" title="一键回滚">回滚</button>') +
                     '</div>';
             }).join('');
             $('historyList').querySelectorAll('.hist-row').forEach(function (row) {
                 row.addEventListener('click', function () {
                     loadVersion(row.dataset.sha);
+                });
+            });
+            $('historyList').querySelectorAll('[data-rollback]').forEach(function (btn) {
+                btn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    doRollback(btn.dataset.rollback, btn.dataset.short || (btn.dataset.rollback || '').slice(0, 7));
                 });
             });
         }).catch(function (e) {
@@ -1674,6 +1680,58 @@
         }).catch(function (e) {
             msg('载入失败：' + e.message, 'err');
         });
+    }
+
+    function doRollback(sha, short) {
+        if (!state.current || !sha) return;
+        if (state.user.role === 'viewer') { msg('只读成员不能回滚', 'err'); return; }
+        dialog({ title: '回滚到 ' + short + '？', body: '将直接用该版本覆盖 ' + state.current + ' 并提交一次新提交；之后仍可在历史版本中回滚回来。', okText: '回滚', danger: true })
+            .then(function (yes) {
+                if (!yes) return;
+                msg('读取历史版本…');
+                api('/admin/version/' + state.current + '?ref=' + encodeURIComponent(sha)).then(function (r) {
+                    var parsed = JSON.parse(r.text);
+                    var text = JSON.stringify(parsed, null, 2);
+                    return api('/data/' + state.current, { method: 'PUT', body: { text: text, sha: state.sha, message: '回滚 ' + state.current + ' 至 ' + short + '（' + state.user.username + '）' } });
+                }).then(function (r) {
+                    if (r.sha) state.sha = r.sha;
+                    return api('/admin/version/' + state.current + '?ref=' + encodeURIComponent(sha)).then(function (v) {
+                        var pretty = v.text;
+                        try { pretty = JSON.stringify(JSON.parse(v.text), null, 2); } catch (e) {}
+                        $('editor').value = pretty;
+                        state.original = pretty;
+                        $('editorTitle').textContent = state.current + '　·　云端 · sha ' + String(state.sha || '').slice(0, 7);
+                        hide($('diffBox'), true);
+                        $('historyBox').classList.add('hide');
+                        msg('已回滚并提交：' + short, 'ok');
+                        log('回滚 ' + state.current + ' 至 ' + short, 'ok');
+                    });
+                }).catch(function (e) {
+                    msg('回滚失败：' + e.message, 'err');
+                    log('回滚失败：' + e.message, 'err');
+                });
+            });
+    }
+
+    function startPreview() {
+        if (!state.current) { msg('先选择文件', 'err'); return; }
+        try { JSON.parse($('editor').value); } catch (e) { msg('JSON 语法错误，无法预览：' + e.message, 'err'); return; }
+        try {
+            var old = [];
+            for (var i = 0; i < localStorage.length; i++) {
+                var k = localStorage.key(i);
+                if (k && k.indexOf('xinyushe-preview:') === 0) old.push(k);
+            }
+            old.forEach(function (k) { localStorage.removeItem(k); });
+            localStorage.setItem('xinyushe-preview:' + state.current, $('editor').value);
+            localStorage.setItem('xinyushe-preview-file', state.current);
+        } catch (e) {
+            msg('无法写入本地预览：' + e.message, 'err');
+            return;
+        }
+        var target = state.current === 'changelog.json' ? '../changelog.html' : '../index.html';
+        window.open(target + '?preview=1', '_blank');
+        msg('已在新页面打开前台预览（当前未保存改动）', 'ok');
     }
 
     /* ---------- 编辑器工具 ---------- */
@@ -1999,6 +2057,7 @@
         $('btnDiff').addEventListener('click', doDiff);
         $('btnSave').addEventListener('click', doSave);
         $('btnHistory').addEventListener('click', toggleHistory);
+        $('btnPreview').addEventListener('click', startPreview);
         $('btnFormToggle').addEventListener('click', toggleForm);
         $('btnFormAdd').addEventListener('click', function () { if (state.formKey) addFormRow(); });
         $('btnHistoryClose').addEventListener('click', function () { $('historyBox').classList.add('hide'); });
