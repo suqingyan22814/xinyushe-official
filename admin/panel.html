@@ -5,8 +5,8 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta name="robots" content="noindex,nofollow"/>
 <title>新雨社 · 数据后台</title>
-<link href="../assets/css/themes.css?v=20261220c" rel="stylesheet"/>
-<link href="../assets/css/admin.css?v=20261220c" rel="stylesheet"/>
+<link href="../assets/css/themes.css?v=20261220d" rel="stylesheet"/>
+<link href="../assets/css/admin.css?v=20261220d" rel="stylesheet"/>
 </head>
 <body>
 
@@ -70,6 +70,7 @@
       </div>
     </div>
     <div class="adm-who">
+      <a class="btn small" href="../index.html" rel="noopener" target="_blank">查看前台</a>
       <span class="role-badge" id="roleBadge">—</span>
       <button class="btn small" id="logoutBtn">退出</button>
     </div>
@@ -77,6 +78,7 @@
 
   <nav class="adm-tabs" id="tabBar">
     <button class="adm-tab active" data-tab="data">数据编辑</button>
+    <button class="adm-tab" data-tab="health">发布体检</button>
     <button class="adm-tab" data-tab="members">成员管理</button>
     <button class="adm-tab" data-tab="guide">使用说明</button>
     <button class="adm-tab" data-tab="changelog">更新日志</button>
@@ -149,6 +151,19 @@
   </div>
 
   <!-- ─── 成员管理 ─── -->
+  <div class="adm-page hide" id="pageHealth">
+    <section class="adm-card">
+      <h2>发布前体检</h2>
+      <p class="card-note">检查数据文件能否解析、人数是否互相一致、人物/分区/群链接是否完整、页面是否还有旧版本残留。体检只读，不会修改任何数据。</p>
+      <div class="mem-tools">
+        <button class="btn small" id="btnRunHealth">⟳ 重新体检</button>
+        <button class="btn small" id="btnExportAll">↓ 导出全部数据</button>
+        <span class="adm-note" id="healthTime"></span>
+      </div>
+      <div id="healthList" class="mem-list"><p class="adm-note">点「重新体检」开始</p></div>
+    </section>
+  </div>
+
   <div class="adm-page hide" id="pageMembers">
 
     <section class="adm-card" id="cardRequests">
@@ -315,7 +330,7 @@
         <li>点 <b>👁 查看改动</b> 确认只改了你想要的地方</li>
         <li>点 <b>保存并提交</b></li>
       </ol>
-      <p class="card-note">支持表单视图的文件：公告（news）、大事记（timeline）、MOD 年表（mod-timeline）、分区（zones）、人物（people）、普查表（surveys）、站点信息（site）。其他文件仍用 JSON 编辑。</p>
+      <p class="card-note">支持表单视图的文件：公告（news）、大事记（timeline）、MOD 年表（mod-timeline）、常见问答（faq）、MOD 项目（mod-list）、首页横幅（banner）、重大事件（events）、分区（zones）、人物（people）、普查表（surveys）、站点信息（site）。其他文件仍用 JSON 编辑。</p>
 
       <h3>三、其他常用功能</h3>
       <table class="guide-table">
@@ -330,7 +345,7 @@
       </table>
 
       <h3>四、保存之后为什么网站没变</h3>
-      <p>保存是把数据提交到仓库；上线还要发布一次（目前由网站总长手动部署）。</p>
+      <p>保存是把数据提交到仓库；上线还要发布一次（目前由网站总长手动部署）。发布前请先点上方「发布体检」。</p>
 
       <h3>五、常见错误</h3>
       <table class="guide-table">
@@ -378,6 +393,6 @@
   </div>
 </div>
 
-<script src="../assets/js/admin.js?v=20261220c"></script>
+<script src="../assets/js/admin.js?v=20261220d"></script>
 </body>
 </html>

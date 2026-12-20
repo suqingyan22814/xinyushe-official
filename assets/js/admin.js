@@ -701,6 +701,156 @@
         });
     }
 
+    /* ---------- 导出全部数据 ---------- */
+    function exportAllData() {
+        var names = ['site', 'banner', 'news', 'timeline', 'people', 'zones', 'events', 'mod-list', 'mod-timeline', 'wiki', 'faq', 'org', 'surveys', 'emergency', 'groups', 'archive', 'changelog', 'history-volumes'];
+        Promise.all(names.map(function (n) {
+            return api('/data/' + n + '.json').then(function (r) {
+                return { name: n, ok: true, data: JSON.parse(r.text) };
+            }).catch(function (e) { return { name: n, ok: false, error: e.message }; });
+        })).then(function (list) {
+            var files = {}, bad = [];
+            list.forEach(function (x) { if (x.ok) files[x.name] = x.data; else bad.push(x.name + ': ' + x.error); });
+            var bundle = {
+                exportedAt: new Date().toISOString(),
+                source: 'xinyushe-admin',
+                files: files
+            };
+            var blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+            var a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'xinyushe-data-' + new Date().toISOString().slice(0, 10) + '.json';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+            if (bad.length) msg('部分文件导出失败：' + bad.join('；'), 'err');
+            else msg('已导出 ' + Object.keys(files).length + ' 个数据文件', 'ok');
+        });
+    }
+
+    /* ---------- 发布前体检 ---------- */
+    function runHealthCheck() {
+        var box = $('healthList');
+        if (!box) return;
+        box.innerHTML = '<p class="adm-note">正在体检…</p>';
+        $('healthTime').textContent = '';
+        var results = [];
+        function add(level, text) { results.push({ level: level, text: text }); }
+        var names = ['site', 'banner', 'news', 'timeline', 'people', 'zones', 'events', 'mod-list', 'mod-timeline', 'wiki', 'faq', 'org', 'surveys', 'emergency', 'groups', 'archive', 'changelog', 'history-volumes'];
+        var loads = names.map(function (n) {
+            return api('/data/' + n + '.json').then(function (r) {
+                return { name: n, ok: true, data: JSON.parse(r.text) };
+            }).catch(function (e) { return { name: n, ok: false, error: e.message }; });
+        });
+        var pageLoads = ['index.html', 'plus.html'].map(function (f) {
+            return fetch('../' + f).then(function (r) {
+                return r.text().then(function (t) { return { name: f, ok: r.ok, text: t }; });
+            }).catch(function (e) { return { name: f, ok: false, error: e.message }; });
+        });
+        Promise.all([Promise.all(loads), Promise.all(pageLoads)]).then(function (all) {
+            var list = all[0], pages = all[1];
+            var data = {}, allOk = true;
+            list.forEach(function (x) {
+                if (x.ok) data[x.name] = x.data;
+                else { allOk = false; add('err', '读取/解析失败：' + x.name + '.json（' + x.error + '）'); }
+            });
+            if (allOk) add('ok', '全部 ' + list.length + ' 个 JSON 文件均可解析');
+
+            var site = data.site || {};
+            var survey = site.survey || {};
+            if (!site.totalMembers) add('err', 'site.json 缺少 totalMembers');
+            if (site.maintainer !== '新雨社群务统筹院') add('warn', 'site.maintainer 当前为「' + (site.maintainer || '空') + '」');
+            else add('ok', '维护方：' + site.maintainer);
+            var sum = Number(survey.mainZones || 0) + Number(survey.specialZone || 0);
+            if (Number(site.totalMembers) !== sum) add('err', '总人数 ' + site.totalMembers + ' 与 survey 两序列之和 ' + sum + ' 不一致');
+            else add('ok', '总人数 = 主编区 ' + survey.mainZones + ' ＋ 外部序列 ' + survey.specialZone + ' = ' + sum);
+
+            var sv = data.surveys || {};
+            var rows = sv.rows || [];
+            if (!rows.length) add('err', 'surveys.json 没有普查行');
+            else {
+                var last = rows[rows.length - 1];
+                var n1 = parseInt(String(last[1]).replace(/\D/g, ''), 10) || 0;
+                var n2 = parseInt(String(last[2]).replace(/\D/g, ''), 10) || 0;
+                if (n1 !== Number(survey.mainZones) || n2 !== Number(site.totalMembers)) add('err', '普查表最后一行与当前口径不一致：' + last.join(' / '));
+                else add('ok', '普查表最新一行：' + last[0] + ' · 主编区 ' + last[1] + ' · 全群系 ' + last[2]);
+                if (last[0] !== survey.date) add('warn', '普查表最新日期（' + last[0] + '）与 site.survey.date（' + survey.date + '）不一致');
+            }
+
+            var zones = data.zones || {};
+            var zoneTotal = 0, openNoUrl = [], badStatus = [], badUrl = [];
+            var validStatus = ['open', 'disabled', 'canceled', 'paralyzed', 'banned'];
+            Object.keys(zones).forEach(function (k) {
+                var z = zones[k] || {};
+                var m = String(z.desc || '').match(/^(\d+)\s*人/);
+                if (m) zoneTotal += parseInt(m[1], 10);
+                if (validStatus.indexOf(z.status) < 0) badStatus.push(k);
+                if (z.status === 'open' && !z.url && /^\d+[a-z]?$/i.test(k)) openNoUrl.push(z.name || k);
+                if (z.url && !/^https:\/\//.test(z.url)) badUrl.push(z.name || k);
+            });
+            if (zoneTotal !== Number(survey.mainZones)) add('err', '分区人数合计 ' + zoneTotal + ' 与主编区 ' + survey.mainZones + ' 不一致');
+            else add('ok', '分区人数合计 = 主编区 ' + zoneTotal + ' 人');
+            if (badStatus.length) add('err', '分区状态值异常：' + badStatus.join('、'));
+            else add('ok', '所有分区状态值有效');
+            if (openNoUrl.length) add('warn', '开放分区未填群链接：' + openNoUrl.join('、') + '（如该区只靠搜索可不填）');
+            else add('ok', '所有开放分区均已配置群链接');
+            if (badUrl.length) add('warn', '非 https 群链接：' + badUrl.join('、'));
+            ['21', '22'].forEach(function (k) {
+                var z = zones[k];
+                if (!z || !z.url) add('err', '新分区 ' + k + ' 缺少群链接');
+                else add('ok', '新分区 ' + (z.name || k) + ' 已配置群链接');
+            });
+
+            var people = data.people || {};
+            var pkeys = Object.keys(people);
+            var missing = [];
+            pkeys.forEach(function (k) { var p = people[k] || {}; if (!p.name || !p.post || !p.img) missing.push(k); });
+            if (missing.length) add('warn', '人物条目字段缺失：' + missing.join('、'));
+            else add('ok', '人物 ' + pkeys.length + ' 条，姓名/头衔/头像字段齐全');
+
+            var hv = data['history-volumes'] || [];
+            if (!Array.isArray(hv) || hv.length < 4) add('warn', '史书卷数为 ' + (hv.length || 0));
+            else add('ok', '史书 ' + hv.length + ' 卷可读取');
+            if (Array.isArray(hv) && hv.some(function (v) { return v && v.full; })) add('err', '公开史书 JSON 含有 full 全本原文（不应公开）');
+            else add('ok', '公开史书不含 full 全本原文');
+
+            var ar = data.archive || {};
+            if (!ar.bulletins || !ar.bulletins.length) add('warn', 'archive.json 缺少公报'); else add('ok', '档案公报 ' + ar.bulletins.length + ' 篇');
+            var ch = data.changelog || {};
+            if (!Array.isArray(ch.entries) || !ch.entries.length) add('warn', 'changelog.json 暂无更新日志'); else add('ok', '更新日志 ' + ch.entries.length + ' 条');
+
+            var blob = JSON.stringify(data);
+            ['能管但懒得管', '十六区已解散', '保留常务副总管职务', 'V1.48'].forEach(function (term) {
+                if (blob.indexOf(term) >= 0) add('warn', '数据中仍出现旧文案：' + term);
+            });
+
+            pages.forEach(function (pg) {
+                if (!pg.ok) { add('warn', '读取页面失败：' + pg.name + '（' + (pg.error || '') + '）'); return; }
+                var t = pg.text;
+                var dead = (t.match(/href="#"/g) || []).length;
+                if (dead) add('warn', pg.name + ' 含空链接 href="#"（' + dead + ' 处）'); else add('ok', pg.name + ' 无空链接');
+                ['V1.48', '前内务总长'].forEach(function (term) {
+                    if (t.indexOf(term) >= 0) add('warn', pg.name + ' 仍出现旧文案：' + term);
+                });
+                if (pg.name === 'plus.html' && t.indexOf('id="search"') < 0) add('warn', 'plus.html 缺少全站检索区块');
+            });
+
+            var errs = results.filter(function (r) { return r.level === 'err'; }).length;
+            var warns = results.filter(function (r) { return r.level === 'warn'; }).length;
+            var oks = results.filter(function (r) { return r.level === 'ok'; }).length;
+            var summary = errs ? '✗ ' + errs + ' 项错误，建议修复后再发布' : (warns ? '⚠ ' + warns + ' 项提醒，发布前请确认' : '✓ 体检通过，可以发布');
+            var cls = errs ? 'warn' : (warns ? 'warn' : 'ok');
+            box.innerHTML = '<div class="health-summary ' + cls + '">' + summary + ' · 通过 ' + oks + ' / 提醒 ' + warns + ' / 错误 ' + errs + '</div>' +
+                results.map(function (r) {
+                    var ico = r.level === 'ok' ? '✓' : (r.level === 'warn' ? '!' : '✗');
+                    return '<div class="health-item ' + r.level + '"><span class="h-ico">' + ico + '</span><span>' + esc(r.text) + '</span></div>';
+                }).join('');
+            $('healthTime').textContent = '体检时间：' + new Date().toLocaleString();
+        }).catch(function (e) {
+            box.innerHTML = '<p class="adm-note">体检失败：' + esc(e.message || String(e)) + '</p>';
+        });
+    }
+
     /* ---------- 更新日志 ---------- */
     function loadChangelog() {
         var box = $('changelogList');
@@ -912,6 +1062,10 @@
         news: { label: '公告', type: 'list', fields: [['date', '日期', 'date'], ['name', '标题', 'text']] },
         timeline: { label: '大事记', type: 'list', fields: [['date', '时期', 'text'], ['content', '内容', 'textarea']] },
         'mod-timeline': { label: 'MOD 年表', type: 'list', fields: [['date', '时间', 'text'], ['name', '项目', 'text']] },
+        faq: { label: '常见问答', type: 'list', fields: [['question', '问题', 'text'], ['answer', '回答（可用 HTML）', 'textarea']] },
+        'mod-list': { label: 'MOD 项目', type: 'list', fields: [['name', '项目', 'text'], ['status', '状态', 'text']] },
+        banner: { label: '首页横幅', type: 'list', fields: [['type', '类型（text / image）', 'text'], ['text', '文字内容', 'textarea'], ['src', '图片路径', 'text'], ['alt', '图片说明', 'text']] },
+        events: { label: '重大事件专题', type: 'object', keyLabel: '键', fields: [['name', '标题', 'text'], ['desc', '副标题', 'text']], extra: ['text'] },
         surveys: { label: '普查表', type: 'table' },
         site: {
             label: '站点信息', type: 'kv',
@@ -936,7 +1090,7 @@
         zones: {
             label: '分区', type: 'object',
             keyLabel: '区号',
-            fields: [['name', '名称', 'text'], ['desc', '规模与定位', 'text'], ['status', '状态', 'select']],
+            fields: [['name', '名称', 'text'], ['desc', '规模与定位', 'text'], ['status', '状态', 'select'], ['fullName', '群名', 'text'], ['url', '群链接', 'text']],
             statusOptions: [['open', '正常开放'], ['disabled', '长眠/停用'], ['canceled', '已撤编/封存'], ['paralyzed', '瘫痪']],
             extra: ['detail']
         }
@@ -1457,10 +1611,12 @@
                 var t = btn.dataset.tab;
                 hide($('pageData'), t !== 'data');
                 hide($('pageMembers'), t !== 'members');
+                hide($('pageHealth'), t !== 'health');
                 hide($('pageGuide'), t !== 'guide');
                 hide($('pageChangelog'), t !== 'changelog');
                 hide($('pageLog'), t !== 'log');
                 if (t === 'members') { loadMembers(); loadSessions(); loadTrash(); }
+                if (t === 'health') runHealthCheck();
                 if (t === 'changelog') loadChangelog();
                 if (t === 'log') loadAudit();
             });
@@ -1566,6 +1722,8 @@
         });
 
         $('btnReload').addEventListener('click', loadFileList);
+        if ($('btnRunHealth')) $('btnRunHealth').addEventListener('click', runHealthCheck);
+        if ($('btnExportAll')) $('btnExportAll').addEventListener('click', exportAllData);
         $('btnFormat').addEventListener('click', doFormat);
         $('btnCheck').addEventListener('click', doCheck);
         $('btnDownload').addEventListener('click', doDownload);

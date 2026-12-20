@@ -520,3 +520,13 @@ input::placeholder, textarea::placeholder { color: var(--ink-muted); opacity: .7
 .chg-title { color: var(--ink); }
 .chg-entry ul { margin: 8px 0 2px; padding-left: 20px; list-style: disc; }
 .chg-entry li { font-size: 12.5px; line-height: 1.9; color: var(--ink-secondary); }
+
+/* ═══════ 发布体检 ═══════ */
+.health-summary { padding: 10px 12px; border-radius: var(--radius-s); margin-bottom: 8px; font-size: 13px; background: var(--paper); border: 1px solid var(--border); }
+.health-summary.ok { background: var(--seal-a06); border-color: var(--seal); }
+.health-summary.warn { background: var(--gold-a16); border-color: var(--gold); }
+.health-item { display: flex; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12.5px; line-height: 1.6; }
+.health-item .h-ico { flex: 0 0 18px; font-weight: bold; }
+.health-item.ok .h-ico { color: #2e7d32; }
+.health-item.warn .h-ico { color: #b26a00; }
+.health-item.err .h-ico { color: var(--seal); }
