@@ -21,6 +21,7 @@
     swiss:  { label: '瑞士编辑', tag: '完善中' }
   };
   var STYLE_ORDER = ['seal', 'glass', 'a11y', 'mixed', 'flat', 'dark', 'swiss'];
+  var siteTheme = null;
 
   function get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
   function set(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
@@ -44,11 +45,16 @@
     var scheme = q.scheme || get(KEY.scheme);
     var size = q.size || get(KEY.size);
     var motion = q.motion || get(KEY.motion);
+    var d = siteTheme || {};
+    var defStyle = STYLE_VALUES.indexOf(d.defaultStyle) >= 0 ? d.defaultStyle : 'seal';
+    var defScheme = d.defaultScheme === 'dark' ? 'dark' : 'light';
+    var defSize = d.defaultSize === 'sm' || d.defaultSize === 'lg' ? d.defaultSize : 'md';
+    var defMotion = d.defaultMotion === 'off' ? 'off' : 'on';
     return {
-      style: STYLE_VALUES.indexOf(style) >= 0 ? style : 'seal',
-      scheme: scheme === 'dark' || scheme === 'light' ? scheme : 'light',
-      size: size === 'sm' || size === 'lg' ? size : 'md',
-      motion: motion === 'off' ? 'off' : 'on'
+      style: STYLE_VALUES.indexOf(style) >= 0 ? style : defStyle,
+      scheme: scheme === 'dark' || scheme === 'light' ? scheme : defScheme,
+      size: size === 'sm' || size === 'md' || size === 'lg' ? size : defSize,
+      motion: motion === 'off' || motion === 'on' ? motion : defMotion
     };
   }
 
@@ -259,15 +265,28 @@
   // 尽早应用，避免首屏闪色
   apply(read());
 
+  var booted = false;
   function boot() {
-    buildPanel();
+    if (booted) return;
+    booted = true;
+    if (!siteTheme || siteTheme.showPanel !== false) buildPanel();
     bindThemeToggle();
     apply(read());
   }
+  function loadSiteTheme() {
+    if (!window.fetch) return Promise.resolve();
+    return fetch('data/theme.json', { cache: 'no-cache' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (d && typeof d === 'object') siteTheme = d; })
+      .catch(function () {});
+  }
+  function start() {
+    loadSiteTheme().then(boot, boot);
+  }
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', boot);
+    document.addEventListener('DOMContentLoaded', start);
   } else {
-    boot();
+    start();
   }
 
   window.XYTheme = { read: read, apply: apply, palette: STYLE_VALUES };

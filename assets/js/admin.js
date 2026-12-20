@@ -67,7 +67,7 @@
     var FAIL_LIMIT = 5;
     var FILE_LIST = ['site', 'banner', 'news', 'timeline', 'people', 'zones', 'events',
         'mod-list', 'mod-timeline', 'wiki', 'faq', 'history-volumes', 'org',
-        'surveys', 'emergency', 'groups', 'archive', 'changelog'];
+        'surveys', 'emergency', 'groups', 'archive', 'changelog', 'theme'];
     /* 角色定义：owner=网站总长 > super=超级管理员 > editor=管理 > viewer=只读 */
     var ROLE_NAME = { owner: '网站总长', super: '超级管理员', editor: '管理', viewer: '只读' };
     var ROLE_RANK = { owner: 4, super: 3, editor: 2, viewer: 1 };
@@ -706,7 +706,7 @@
 
     /* ---------- 导出全部数据 ---------- */
     function exportAllData() {
-        var names = ['site', 'banner', 'news', 'timeline', 'people', 'zones', 'events', 'mod-list', 'mod-timeline', 'wiki', 'faq', 'org', 'surveys', 'emergency', 'groups', 'archive', 'changelog', 'history-volumes'];
+        var names = ['site', 'theme', 'banner', 'news', 'timeline', 'people', 'zones', 'events', 'mod-list', 'mod-timeline', 'wiki', 'faq', 'org', 'surveys', 'emergency', 'groups', 'archive', 'changelog', 'history-volumes'];
         Promise.all(names.map(function (n) {
             return api('/data/' + n + '.json').then(function (r) {
                 return { name: n, ok: true, data: JSON.parse(r.text) };
@@ -739,7 +739,7 @@
         $('healthTime').textContent = '';
         var results = [];
         function add(level, text) { results.push({ level: level, text: text }); }
-        var names = ['site', 'banner', 'news', 'timeline', 'people', 'zones', 'events', 'mod-list', 'mod-timeline', 'wiki', 'faq', 'org', 'surveys', 'emergency', 'groups', 'archive', 'changelog', 'history-volumes'];
+        var names = ['site', 'theme', 'banner', 'news', 'timeline', 'people', 'zones', 'events', 'mod-list', 'mod-timeline', 'wiki', 'faq', 'org', 'surveys', 'emergency', 'groups', 'archive', 'changelog', 'history-volumes'];
         var loads = names.map(function (n) {
             return api('/data/' + n + '.json').then(function (r) {
                 return { name: n, ok: true, data: JSON.parse(r.text) };
@@ -767,6 +767,11 @@
             var sum = Number(survey.mainZones || 0) + Number(survey.specialZone || 0);
             if (Number(site.totalMembers) !== sum) add('err', '总人数 ' + site.totalMembers + ' 与 survey 两序列之和 ' + sum + ' 不一致');
             else add('ok', '总人数 = 主编区 ' + survey.mainZones + ' ＋ 外部序列 ' + survey.specialZone + ' = ' + sum);
+
+            var th = data.theme || {};
+            var validStyle = ['seal', 'glass', 'a11y', 'mixed', 'flat', 'dark', 'swiss'];
+            if (validStyle.indexOf(th.defaultStyle) < 0) add('warn', 'theme.json 的 defaultStyle 无效：' + (th.defaultStyle || '空'));
+            else add('ok', '默认主题：' + th.defaultStyle + ' / ' + (th.defaultScheme === 'dark' ? '深色' : '浅色') + ' / 字号 ' + (th.defaultSize || 'md') + ' / 面板' + (th.showPanel === false ? '隐藏' : '显示'));
 
             var sv = data.surveys || {};
             var rows = sv.rows || [];
@@ -1112,6 +1117,17 @@
         banner: { label: '首页横幅', type: 'list', fields: [['type', '类型（text / image）', 'text'], ['text', '文字内容', 'textarea'], ['src', '图片路径', 'text'], ['alt', '图片说明', 'text']] },
         events: { label: '重大事件专题', type: 'object', keyLabel: '键', fields: [['name', '标题', 'text'], ['desc', '副标题', 'text']], extra: ['text'] },
         surveys: { label: '普查表', type: 'table' },
+        theme: {
+            label: '主题设置', type: 'kv',
+            fields: [
+                ['defaultStyle', '默认风格', 'select', [['seal', '印章公文'], ['glass', '玻璃拟态'], ['a11y', '高对比'], ['mixed', '混合'], ['flat', '扁平'], ['dark', '暗黑科技'], ['swiss', '瑞士编辑']]],
+                ['defaultScheme', '默认明暗', 'select', [['light', '浅色'], ['dark', '深色']]],
+                ['defaultSize', '默认字号', 'select', [['sm', '小'], ['md', '中'], ['lg', '大']]],
+                ['defaultMotion', '默认动效', 'select', [['on', '开启'], ['off', '减弱']]],
+                ['showPanel', '右下角风格面板', 'bool'],
+                ['updated', '更新时间', 'text']
+            ]
+        },
         site: {
             label: '站点信息', type: 'kv',
             fields: [
@@ -1257,15 +1273,33 @@
                     '<label class="frow"><span>' + label + '</span>' +
                     '<textarea rows="3" data-k="' + key + '">' + esc(val) + '</textarea></label></div></div>';
             }
+            if (type === 'select') {
+                var opts = (f[3] || []).map(function (o) {
+                    return '<option value="' + esc(o[0]) + '"' + (val === String(o[0]) ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+                }).join('');
+                return '<div class="form-row"><div class="form-cell">' +
+                    '<label class="frow"><span>' + label + '</span>' +
+                    '<select data-k="' + key + '">' + opts + '</select></label></div></div>';
+            }
+            if (type === 'bool') {
+                var bv = (state.formObj[key] === true || state.formObj[key] === 'true') ? 'true' : 'false';
+                return '<div class="form-row"><div class="form-cell">' +
+                    '<label class="frow"><span>' + label + '</span>' +
+                    '<select data-k="' + key + '" data-bool="1">' +
+                    '<option value="true"' + (bv === 'true' ? ' selected' : '') + '>显示</option>' +
+                    '<option value="false"' + (bv === 'false' ? ' selected' : '') + '>隐藏</option></select></label></div></div>';
+            }
             return '<div class="form-row"><div class="form-cell">' +
                 '<label class="frow"><span>' + label + '</span>' +
                 '<input data-k="' + key + '" value="' + esc(val) + '"></label></div></div>';
         }).join('');
-        list.querySelectorAll('input,textarea').forEach(function (el) {
-            el.addEventListener('input', function () {
-                state.formObj[el.dataset.k] = el.value;
+        list.querySelectorAll('input,textarea,select').forEach(function (el) {
+            var h = function () {
+                state.formObj[el.dataset.k] = el.dataset.bool === '1' ? (el.value === 'true') : el.value;
                 syncObjToJson();
-            });
+            };
+            el.addEventListener('input', h);
+            el.addEventListener('change', h);
         });
     }
 
