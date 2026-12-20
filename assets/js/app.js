@@ -503,9 +503,18 @@ appData = {
                 <div class="footer-bottom">© ${new Date().getFullYear()} ${s.maintainer || '新雨社群务统筹院'} · ${escapeHtml(footBottom)}</div>
             `);
         }
+        function isHiddenContent(item) {
+            if (!item) return false;
+            if (item.draft === true || item.draft === 'true' || item.draft === 1 || item.draft === '1') return true;
+            if (item.publishAt) {
+                const t = Date.parse(String(item.publishAt).trim().replace(' ', 'T'));
+                if (!isNaN(t) && t > Date.now()) return true;
+            }
+            return false;
+        }
         function renderBanner() {
             const box = document.getElementById('bannerBox');
-            box.innerHTML = appData.banner.map(item => {
+            box.innerHTML = appData.banner.filter(item => !isHiddenContent(item)).map(item => {
                 if (item.type === 'image') {
                     return `<div class="banner-item img-banner"><img src="${item.src}" alt="${item.alt || ''}" onerror="this.onerror=null;this.style.display='none'"></div>`;
                 }
@@ -514,13 +523,13 @@ appData = {
         }
         function renderNews() {
             // 固定按日期倒序渲染（新的在上），与数据文件里的书写顺序无关
-            const list = [...appData.news].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+            const list = appData.news.filter(x => !isHiddenContent(x)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
             document.getElementById('newsList').innerHTML = list.map(item => `
                 <li><a href="#">${item.name}</a><span class="date-tag">${item.date}</span></li>
             `).join('');
         }
         function renderTimeline() {
-            document.getElementById('timelineBox').innerHTML = appData.timeline.map(item => `
+            document.getElementById('timelineBox').innerHTML = appData.timeline.filter(x => !isHiddenContent(x)).map(item => `
                 <div class="timeline-item ${item.active ? 'active' : ''}">
                     <div class="timeline-date">${item.date}</div>
                     <div class="timeline-content">${item.content}</div>
@@ -590,7 +599,7 @@ appData = {
             }
         }
         function renderEvents() {
-            document.getElementById('eventsBox').innerHTML = Object.entries(appData.events).map(([key, item]) => `
+            document.getElementById('eventsBox').innerHTML = Object.entries(appData.events).filter(([, item]) => !isHiddenContent(item)).map(([key, item]) => `
                 <div class="event-card" data-event="${key}">
                     <h4>${item.name}</h4>
                     <p>${item.desc}</p>

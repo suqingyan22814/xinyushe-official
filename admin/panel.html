@@ -5,8 +5,8 @@
 <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
 <meta name="robots" content="noindex,nofollow"/>
 <title>新雨社 · 数据后台</title>
-<link href="../assets/css/themes.css?v=20261220m" rel="stylesheet"/>
-<link href="../assets/css/admin.css?v=20261220m" rel="stylesheet"/>
+<link href="../assets/css/themes.css?v=20261220n" rel="stylesheet"/>
+<link href="../assets/css/admin.css?v=20261220n" rel="stylesheet"/>
 </head>
 <body>
 
@@ -79,6 +79,7 @@
   <nav class="adm-tabs" id="tabBar">
     <button class="adm-tab active" data-tab="data">数据编辑</button>
     <button class="adm-tab" data-tab="batch">批量处理</button>
+    <button class="adm-tab" data-tab="schedule">草稿/定时</button>
     <button class="adm-tab" data-tab="media">媒体库</button>
     <button class="adm-tab" data-tab="health">发布体检</button>
     <button class="adm-tab" data-tab="members">成员管理</button>
@@ -198,6 +199,31 @@
       <div class="mem-tools">
         <button class="btn small primary" id="btnBatchTimelineAdd" type="button">添加到大事件</button>
         <span class="adm-note" id="batchTimelineHint"></span>
+      </div>
+    </section>
+  </div>
+
+  <div class="adm-page hide" id="pageSchedule">
+    <section class="adm-card">
+      <h2>草稿与定时发布</h2>
+      <p class="card-note">这里汇总「公告 / 大事记 / 事件」中带 draft 或 publishAt 的条目。草稿会被前台隐藏；定时内容到点后自动显示（需数据已部署上线）。</p>
+      <div class="mem-tools">
+        <button class="btn small" id="btnScheduleRefresh" type="button">⟳ 刷新</button>
+        <span class="adm-note" id="scheduleHint"></span>
+      </div>
+      <div id="scheduleList" class="mem-list"><p class="adm-note">点「刷新」加载</p></div>
+    </section>
+    <section class="adm-card">
+      <h2>新建公告（草稿 / 定时）</h2>
+      <p class="card-note">定时时间留空 = 存为草稿（前台隐藏）；填写 2026-12-21 09:00 则到点显示。</p>
+      <div class="batch-grid">
+        <label class="frow"><span>公告日期</span><input id="schedDate" type="date"/></label>
+        <label class="frow"><span>标题</span><input id="schedName" placeholder="【12·21 通告】……"/></label>
+        <label class="frow"><span>定时发布时间（留空=草稿）</span><input id="schedAt" placeholder="2026-12-21 09:00"/></label>
+      </div>
+      <div class="mem-tools">
+        <button class="btn small primary" id="btnSchedAdd" type="button">保存为草稿/定时公告</button>
+        <span class="adm-note" id="schedAddHint"></span>
       </div>
     </section>
   </div>
@@ -408,6 +434,7 @@
         <tr><td>导出成员</td><td>成员管理 → 搜索/筛选 → ↓ 导出名单（CSV）</td></tr>
         <tr><td>媒体库</td><td>顶栏「媒体库」：上传图片获取路径；人物表单可直接「换头像」；横幅表单可「换图」</td></tr>
         <tr><td>批量处理</td><td>顶栏「批量处理」：批量更新分区人数、更新最新普查行、批量添加公告与大事记</td></tr>
+        <tr><td>草稿 / 定时</td><td>顶栏「草稿/定时」：新建草稿公告或定时公告；公告/大事记/事件中带 draft / publishAt 的条目会列在这里</td></tr>
         <tr><td>预览前台</td><td>数据编辑工具栏「👁 预览」：新开页面显示当前未保存改动（本地预览，不影响线上）</td></tr>
         <tr><td>一键回滚</td><td>历史版本列表中点「回滚」：直接用该版本覆盖当前文件并提交一次新提交</td></tr>
         <tr><td>错误报告</td><td>页面顶部红条出现时点「复制」，把报告发给网站总长</td></tr>
@@ -464,6 +491,6 @@
   </div>
 </div>
 
-<script src="../assets/js/admin.js?v=20261220m"></script>
+<script src="../assets/js/admin.js?v=20261220n"></script>
 </body>
 </html>

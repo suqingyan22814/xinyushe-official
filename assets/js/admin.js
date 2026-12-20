@@ -1019,6 +1019,131 @@
         });
     }
 
+    /* ---------- 草稿与定时发布 ---------- */
+    function scheduleStatus(item) {
+        if (!item) return '';
+        if (item.draft === true || item.draft === 'true' || item.draft === 1 || item.draft === '1') return '草稿';
+        if (item.publishAt) {
+            var t = Date.parse(String(item.publishAt).trim().replace(' ', 'T'));
+            if (!isNaN(t)) return (t > Date.now() ? '定时至 ' : '已到点 ') + item.publishAt;
+        }
+        return '草稿';
+    }
+    function loadSchedule() {
+        var box = $('scheduleList');
+        if (!box) return;
+        $('scheduleHint').textContent = '';
+        box.innerHTML = '<p class="adm-note">读取中…</p>';
+        var files = [['news.json', '公告'], ['timeline.json', '大事记'], ['events.json', '事件'], ['banner.json', '横幅']];
+        Promise.all(files.map(function (f) {
+            return api('/data/' + f[0]).then(function (r) {
+                return { file: f[0], label: f[1], sha: r.sha, data: JSON.parse(r.text) };
+            }).catch(function (e) { return { file: f[0], label: f[1], error: e.message }; });
+        })).then(function (list) {
+            state.scheduleFiles = {};
+            var rows = [], errs = [];
+            list.forEach(function (f) {
+                if (f.error) { errs.push(f.file + '：' + f.error); return; }
+                state.scheduleFiles[f.file] = { sha: f.sha, data: f.data };
+                if (Array.isArray(f.data)) {
+                    f.data.forEach(function (item, idx) {
+                        if (item && (item.draft || item.publishAt)) rows.push({ file: f.file, label: f.label, idx: idx, item: item });
+                    });
+                } else if (f.data && typeof f.data === 'object') {
+                    Object.keys(f.data).forEach(function (key) {
+                        var item = f.data[key];
+                        if (item && (item.draft || item.publishAt)) rows.push({ file: f.file, label: f.label, key: key, item: item });
+                    });
+                }
+            });
+            if (errs.length) $('scheduleHint').textContent = '部分文件读取失败：' + errs.join('；');
+            if (!rows.length) { box.innerHTML = '<p class="adm-note">暂无草稿或定时条目</p>'; state.scheduleRows = []; return; }
+            state.scheduleRows = rows;
+            box.innerHTML = rows.map(function (r, i) {
+                var title = '';
+                if (r.file === 'events.json') title = r.item.name || r.key;
+                else if (r.file === 'banner.json') title = r.item.text || r.item.src || r.item.alt || '横幅';
+                else if (r.file === 'news.json') title = r.item.name || r.item.date || '公告';
+                else title = (r.item.date || '') + ' · ' + String(r.item.content || '').slice(0, 24);
+                return '<div class="mem-row"><b>[' + esc(r.label) + '] ' + esc(title) + '</b>' +
+                    '<span class="mem-date">' + esc(scheduleStatus(r.item)) + '</span>' +
+                    '<span class="mem-act" data-sched-pub="' + i + '">立即发布</span>' +
+                    '<span class="mem-act danger" data-sched-del="' + i + '">删除</span></div>';
+            }).join('');
+            box.querySelectorAll('[data-sched-pub]').forEach(function (btn) {
+                btn.addEventListener('click', function () { scheduleSetPublished(+btn.dataset.schedPub); });
+            });
+            box.querySelectorAll('[data-sched-del]').forEach(function (btn) {
+                btn.addEventListener('click', function () { scheduleDelete(+btn.dataset.schedDel); });
+            });
+        });
+    }
+    function saveScheduleFile(file, cache, message) {
+        return api('/data/' + file, { method: 'PUT', body: { text: JSON.stringify(cache.data, null, 2), sha: cache.sha, message: message } }).then(function (r) {
+            cache.sha = r.sha;
+            return r;
+        });
+    }
+    function scheduleSetPublished(idx) {
+        var r = state.scheduleRows && state.scheduleRows[idx];
+        if (!r) return;
+        var cache = state.scheduleFiles && state.scheduleFiles[r.file];
+        if (!cache) return;
+        var item = Array.isArray(cache.data) ? cache.data[r.idx] : cache.data[r.key];
+        if (!item) return;
+        delete item.draft;
+        delete item.publishAt;
+        saveScheduleFile(r.file, cache, '立即发布草稿/定时（' + state.user.username + '）').then(function () {
+            $('scheduleHint').textContent = '✓ 已发布：' + r.file;
+            msg('已立即发布，部署后前台生效', 'ok');
+            loadSchedule();
+        }).catch(function (e) {
+            $('scheduleHint').textContent = '✗ ' + e.message;
+        });
+    }
+    function scheduleDelete(idx) {
+        var r = state.scheduleRows && state.scheduleRows[idx];
+        if (!r) return;
+        var cache = state.scheduleFiles && state.scheduleFiles[r.file];
+        if (!cache) return;
+        dialog({ title: '删除这条草稿/定时内容？', body: r.file + ' · ' + (r.item.name || r.item.text || r.item.date || ''), okText: '删除', danger: true }).then(function (yes) {
+            if (!yes) return;
+            if (Array.isArray(cache.data)) cache.data.splice(r.idx, 1);
+            else delete cache.data[r.key];
+            saveScheduleFile(r.file, cache, '删除草稿/定时条目（' + state.user.username + '）').then(function () {
+                $('scheduleHint').textContent = '✓ 已删除：' + r.file;
+                loadSchedule();
+            }).catch(function (e) {
+                $('scheduleHint').textContent = '✗ ' + e.message;
+            });
+        });
+    }
+    function addScheduledNews() {
+        var date = ($('schedDate') && $('schedDate').value.trim()) || '';
+        var name = ($('schedName') && $('schedName').value.trim()) || '';
+        var at = ($('schedAt') && $('schedAt').value.trim()) || '';
+        var hint = $('schedAddHint');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !name) { if (hint) hint.textContent = '请填写公告日期和标题'; return; }
+        if (at && !/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}$/.test(at)) { if (hint) hint.textContent = '定时格式示例：2026-12-21 09:00'; return; }
+        if (hint) hint.textContent = '提交中…';
+        api('/data/news.json').then(function (r) {
+            var news = JSON.parse(r.text);
+            if (!Array.isArray(news)) news = [];
+            var item = { date: date, name: name };
+            if (at) item.publishAt = at.replace('T', ' '); else item.draft = true;
+            news.push(item);
+            news.sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); });
+            return api('/data/news.json', { method: 'PUT', body: { text: JSON.stringify(news, null, 2), sha: r.sha, message: '添加草稿/定时公告（' + state.user.username + '）' } }).then(function () {
+                if (hint) hint.textContent = '✓ 已保存：' + (at ? '定时 ' + at : '草稿');
+                if ($('schedName')) $('schedName').value = '';
+                if ($('schedAt')) $('schedAt').value = '';
+                loadSchedule();
+            });
+        }).catch(function (e) {
+            if (hint) hint.textContent = '✗ ' + e.message;
+        });
+    }
+
     /* ---------- 批量处理 ---------- */
     function loadBatchZones() {
         var box = $('batchZones');
@@ -1345,8 +1470,8 @@
 
     /* ---------- 表单视图（数组类数据：公告 / 大事记 / 事件） ---------- */
     var FORM_KINDS = {
-        news: { label: '公告', type: 'list', fields: [['date', '日期', 'date'], ['name', '标题', 'text']] },
-        timeline: { label: '大事记', type: 'list', fields: [['date', '时期', 'text'], ['content', '内容', 'textarea']] },
+        news: { label: '公告', type: 'list', fields: [['date', '日期', 'date'], ['name', '标题', 'text'], ['publishAt', '定时发布（留空=立即）', 'text'], ['draft', '草稿（隐藏）', 'bool']] },
+        timeline: { label: '大事记', type: 'list', fields: [['date', '时期', 'text'], ['content', '内容', 'textarea'], ['publishAt', '定时发布（留空=立即）', 'text'], ['draft', '草稿（隐藏）', 'bool']] },
         'mod-timeline': { label: 'MOD 年表', type: 'list', fields: [['date', '时间', 'text'], ['name', '项目', 'text']] },
         faq: { label: '常见问答', type: 'list', sort: false, fields: [['question', '问题', 'text'], ['answer', '回答（可用 HTML）', 'textarea']] },
         'mod-list': { label: 'MOD 项目', type: 'list', sort: false, fields: [['name', '项目', 'text'], ['status', '状态', 'text']] },
@@ -1695,6 +1820,12 @@
                 if (type === 'date') {
                     return '<label class="frow date"><span>' + label + '</span><input type="date" data-i="' + i + '" data-f="' + name + '" value="' + esc(val) + '"></label>';
                 }
+                if (type === 'bool') {
+                    var bv = (row[name] === true || row[name] === 'true' || row[name] === 1 || row[name] === '1');
+                    return '<label class="frow"><span>' + label + '</span><select data-i="' + i + '" data-f="' + name + '" data-bool="1">' +
+                        '<option value="true"' + (bv ? ' selected' : '') + '>隐藏</option>' +
+                        '<option value="false"' + (!bv ? ' selected' : '') + '>显示</option></select></label>';
+                }
                 return '<label class="frow"><span>' + label + '</span><input data-i="' + i + '" data-f="' + name + '" value="' + esc(val) + '"></label>';
             }).join('');
             var imgBtn = kind.imageField ? '<button class="form-del" data-imgup="' + i + '" title="上传图片">换图</button>' : '';
@@ -1702,12 +1833,14 @@
                 imgBtn + '<button class="form-del" data-i="' + i + '" title="删除这条">✕</button></div>';
         }).join('');
 
-        list.querySelectorAll('input,textarea').forEach(function (el) {
-            el.addEventListener('input', function () {
+        list.querySelectorAll('input,textarea,select').forEach(function (el) {
+            var h = function () {
                 var i = +el.dataset.i, f = el.dataset.f;
-                state.formData[i][f] = el.value;
+                state.formData[i][f] = el.dataset.bool === '1' ? (el.value === 'true') : el.value;
                 syncFormToJson();
-            });
+            };
+            el.addEventListener('input', h);
+            el.addEventListener('change', h);
         });
         if (kind.imageField) {
             list.querySelectorAll('[data-imgup]').forEach(function (btn) {
@@ -1765,7 +1898,7 @@
         if (kind.type === 'table') { addSurveyRow(); return; }
         var row = {};
         kind.fields.forEach(function (f) {
-            row[f[0]] = f[2] === 'date' ? new Date().toISOString().slice(0, 10) : '';
+            row[f[0]] = f[2] === 'date' ? new Date().toISOString().slice(0, 10) : (f[2] === 'bool' ? false : '');
         });
         state.formData.unshift(row);
         $('formTitle').textContent = kind.label + ' · 共 ' + state.formData.length + ' 条（新在上）';
@@ -2080,6 +2213,7 @@
                 hide($('pageData'), t !== 'data');
                 hide($('pageMembers'), t !== 'members');
                 hide($('pageBatch'), t !== 'batch');
+                hide($('pageSchedule'), t !== 'schedule');
                 hide($('pageMedia'), t !== 'media');
                 hide($('pageHealth'), t !== 'health');
                 hide($('pageGuide'), t !== 'guide');
@@ -2087,6 +2221,7 @@
                 hide($('pageLog'), t !== 'log');
                 if (t === 'members') { loadMembers(); loadSessions(); loadTrash(); }
                 if (t === 'batch') { loadBatchZones(); loadBatchSurvey(); }
+                if (t === 'schedule') { if ($('schedDate') && !$('schedDate').value) $('schedDate').value = new Date().toISOString().slice(0, 10); loadSchedule(); }
                 if (t === 'media') loadMedia();
                 if (t === 'health') runHealthCheck();
                 if (t === 'changelog') loadChangelog();
@@ -2203,6 +2338,8 @@
         if ($('btnBatchSurveySave')) $('btnBatchSurveySave').addEventListener('click', saveBatchSurvey);
         if ($('btnBatchNewsAdd')) $('btnBatchNewsAdd').addEventListener('click', batchAddNews);
         if ($('btnBatchTimelineAdd')) $('btnBatchTimelineAdd').addEventListener('click', batchAddTimeline);
+        if ($('btnScheduleRefresh')) $('btnScheduleRefresh').addEventListener('click', loadSchedule);
+        if ($('btnSchedAdd')) $('btnSchedAdd').addEventListener('click', addScheduledNews);
         if ($('btnExportAll')) $('btnExportAll').addEventListener('click', exportAllData);
         $('btnFormat').addEventListener('click', doFormat);
         $('btnCheck').addEventListener('click', doCheck);
