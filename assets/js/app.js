@@ -1,4 +1,6 @@
-appData = {
+var newsShowAll = false;
+        var timelineShowAll = false;
+        appData = {
             site: {},
             banner: [],
             news: [],
@@ -106,6 +108,16 @@ appData = {
             document.body.appendChild(bar);
         }
         function applyData(key, obj) { appData[key] = obj; }
+        function loadFallbackData() {
+            if (window.__XY_DATA__) return Promise.resolve(window.__XY_DATA__);
+            return new Promise(function (resolve, reject) {
+                var sc = document.createElement('script');
+                sc.src = 'data/data.js';
+                sc.onload = function () { resolve(window.__XY_DATA__ || null); };
+                sc.onerror = function () { reject(new Error('内置数据加载失败')); };
+                document.head.appendChild(sc);
+            });
+        }
         async function loadAllData() {
             let ready = false;
             try {
@@ -159,7 +171,10 @@ appData = {
                 ready = true;
             } catch (err) {
                 console.warn('fetch 数据失败（可能是 file:// 本地打开），尝试内置数据源:', err && err.message);
-                const bundle = window.__XY_DATA__;
+                let bundle = window.__XY_DATA__;
+                if (!bundle) {
+                    try { bundle = await loadFallbackData(); } catch (e0) {}
+                }
                 if (bundle && DATA_KEYS.every(k => bundle[k] !== undefined)) {
                     DATA_KEYS.forEach(k => applyData(k, bundle[k]));
                     applyPreviewOverrides();
@@ -483,8 +498,8 @@ appData = {
                     <div class="footer-col">
                         <h5>快速入口</h5>
                         <ul>
-                            <li><a href="plus.html">史料规章馆（群史全卷·规章全集）</a></li>
-                            <li><a href="changelog.html">更新日志</a></li>
+                            <li><a href="/plus">史料规章馆（群史全卷·规章全集）</a></li>
+                            <li><a href="/changelog">更新日志</a></li>
                             <li><a href="#wiki-rule">群规章程</a></li>
                             <li><a href="#contact">联络部</a></li>
                             <li><a href="#zones">分区入口</a></li>
@@ -522,19 +537,28 @@ appData = {
             }).join('');
         }
         function renderNews() {
-            // 固定按日期倒序渲染（新的在上），与数据文件里的书写顺序无关
-            const list = appData.news.filter(x => !isHiddenContent(x)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+            // 固定按日期倒序渲染（新的在上），默认显示 10 条，可展开全部
+            const all = appData.news.filter(x => !isHiddenContent(x)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+            const list = newsShowAll ? all : all.slice(0, 10);
             document.getElementById('newsList').innerHTML = list.map(item => `
                 <li><a href="#">${item.name}</a><span class="date-tag">${item.date}</span></li>
-            `).join('');
+            `).join('') + (all.length > 10 ? '<li class="list-more"><button type="button" class="list-more-btn" id="newsMoreBtn">' +
+                (newsShowAll ? '收起' : '显示全部 ' + all.length + ' 条') + '</button></li>' : '');
+            const btn = document.getElementById('newsMoreBtn');
+            if (btn) btn.addEventListener('click', function () { newsShowAll = !newsShowAll; renderNews(); });
         }
         function renderTimeline() {
-            document.getElementById('timelineBox').innerHTML = appData.timeline.filter(x => !isHiddenContent(x)).map(item => `
+            const all = appData.timeline.filter(x => !isHiddenContent(x));
+            const list = timelineShowAll ? all : all.slice(-4);
+            document.getElementById('timelineBox').innerHTML = list.map(item => `
                 <div class="timeline-item ${item.active ? 'active' : ''}">
                     <div class="timeline-date">${item.date}</div>
                     <div class="timeline-content">${item.content}</div>
                 </div>
-            `).join('');
+            `).join('') + (all.length > 4 ? '<div class="list-more"><button type="button" class="list-more-btn" id="timelineMoreBtn">' +
+                (timelineShowAll ? '收起' : '显示全部 ' + all.length + ' 条') + '</button></div>' : '');
+            const btn = document.getElementById('timelineMoreBtn');
+            if (btn) btn.addEventListener('click', function () { timelineShowAll = !timelineShowAll; renderTimeline(); });
         }
         function renderHistoryVolumes() {
             const box = document.getElementById('historyVolumesBox');
@@ -591,7 +615,7 @@ appData = {
                     holder.innerHTML = sanitizeHtml(item.full);
                 }).catch(function (err) {
                     if (err.status === 401 || err.message === 'needs-login') {
-                        holder.innerHTML = '<div class="loading-placeholder">全本原文仅登录成员可见。<a href="admin/panel.html" style="color:var(--seal)">去登录 →</a></div>';
+                        holder.innerHTML = '<div class="loading-placeholder">全本原文仅登录成员可见。<a href="/admin/panel" style="color:var(--seal)">去登录 →</a></div>';
                     } else {
                         holder.innerHTML = '<div class="loading-placeholder">全本原文加载失败：' + escapeHtml(err.message) + '</div>';
                     }
@@ -694,12 +718,16 @@ appData = {
             }).join('');
         }
         // 维基式编辑入口：每个板块右上角挂一个「✎ 编辑」，直达后台对应文件
+        function hasAdminSession() {
+            try { return !!localStorage.getItem('xinyushe-admin-token'); } catch (e) { return false; }
+        }
         function initEditLinks() {
+            if (!hasAdminSession()) return;
             document.querySelectorAll('[data-edit]').forEach(function (card) {
                 if (card.querySelector('.edit-link')) return;
                 var a = document.createElement('a');
                 a.className = 'edit-link';
-                a.href = 'admin/panel.html?file=' + card.dataset.edit;
+                a.href = '/admin/panel?file=' + card.dataset.edit;
                 a.title = '编辑这一节（需登录）';
                 a.textContent = '✎ 编辑';
                 card.appendChild(a);
@@ -748,6 +776,19 @@ appData = {
             clone.id = 'mobile-sidebar-clone';
             clone.innerHTML = rightSide.innerHTML;
             leftMain.appendChild(clone);
+        }
+        function initMobileSearch() {
+            const btn = document.getElementById('mobileSearchBtn');
+            if (!btn) return;
+            btn.addEventListener('click', function () {
+                const navMain = document.getElementById('navMain');
+                const ham = document.getElementById('hamburgerBtn');
+                if (navMain && !navMain.classList.contains('open') && ham) ham.click();
+                setTimeout(function () {
+                    const inp = document.getElementById('searchInput');
+                    if (inp) inp.focus();
+                }, 80);
+            });
         }
         function initPage() {
             initBanner();
@@ -1127,7 +1168,7 @@ appData = {
                 if (archHits.length > 0) {
                     html += '<div class="search-group">档案原文 · 史料规章馆</div>';
                     archHits.slice(0, 8).forEach(h => {
-                        html += `<div class="search-item" data-type="archive" data-href="plus.html${h.anchor}">${h.label}</div>`;
+                        html += `<div class="search-item" data-type="archive" data-href="/plus${h.anchor}">${h.label}</div>`;
                     });
                 }
                 let newsMatch = appData.news.filter(n => n.name.includes(keyword));
@@ -1199,6 +1240,7 @@ appData = {
             // 主题由 assets/js/theme.js 统一初始化
             showPreviewBar();
             initHamburger();
+            initMobileSearch();
             layoutNavSearch();
             window.matchMedia('(max-width: 768px)').addEventListener('change', layoutNavSearch);
             loadAllData();

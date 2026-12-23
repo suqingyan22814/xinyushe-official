@@ -217,7 +217,7 @@ details.fold .fold-body{padding:0 22px 20px;font-size:14px;color:var(--ink-secon
 .banner figcaption{font-size:12px;color:var(--ink-muted);padding:8px 4px 2px;text-align:center}
 .divider-band{
   height:96px;margin:0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);
-  background-image:url(assets/img/gazette-1.jpg);background-repeat:repeat-x;background-position:center;
+  background-image:url(../img/gazette-1.jpg);background-repeat:repeat-x;background-position:center;
   background-size:auto 92px;
   opacity:.5;
 }

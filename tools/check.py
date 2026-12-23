@@ -55,8 +55,14 @@ def check_refs():
             # 跳过 JS 模板字符串里动态拼接的地址（含引号或加号）
             if "'" in ref or '"' in ref or "+" in ref or "${" in ref:
                 continue
-            if not (ROOT / ref).exists():
-                problems.append(f"{page} 引用的文件不存在：{ref}")
+            if ref.startswith("/"):
+                rel = ref.lstrip("/")
+                cands = [ROOT / rel, ROOT / (rel + ".html"), ROOT / rel / "index.html"]
+                if any(c.exists() for c in cands):
+                    continue
+            elif (ROOT / ref).exists():
+                continue
+            problems.append(f"{page} 引用的文件不存在：{ref}")
         if "<style>" in s and len(re.search(r"<style>(.*?)</style>", s, re.S).group(1)) > 4000:
             warnings.append(f"{page} 仍有较大内联样式，建议外链")
         if 'data-style=' not in s:

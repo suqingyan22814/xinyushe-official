@@ -251,7 +251,7 @@
         if (n >= FAIL_LIMIT) {
             try { localStorage.removeItem(FAIL_KEY); } catch (e) {}
             $('loginErr').textContent = '尝试次数过多，正在核验访问来源…';
-            setTimeout(function () { location.href = 'index.html?trap=1'; }, 700);
+            setTimeout(function () { location.href = '/?trap=1'; }, 700);
             return;
         }
         var left = FAIL_LIMIT - n;
@@ -2036,7 +2036,7 @@
             msg('无法写入本地预览：' + e.message, 'err');
             return;
         }
-        var target = state.current === 'changelog.json' ? '../changelog.html' : '../index.html';
+        var target = state.current === 'changelog.json' ? '/changelog' : '/';
         window.open(target + '?preview=1', '_blank');
         msg('已在新页面打开前台预览（当前未保存改动）', 'ok');
     }

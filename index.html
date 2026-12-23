@@ -3,24 +3,25 @@
 <html lang="zh-CN" data-style="seal" data-scheme="light" data-size="md" data-motion="on">
 <head>
 <meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<link href="/favicon.ico" rel="icon" sizes="any"/>
 <meta content="历史时代系列新雨社官方门户，雨群综合服务平台，提供MOD交流、群史档案、分区入口、社群百科等服务。" name="description"/>
 <meta content="历史时代系列,历史时代2,文明时代2,新雨社,雨群,MOD,君役天下,火燎之路,文游推演" name="keywords"/>
 <meta content="历史时代系列新雨社官方门户 | 雨群综合服务平台" property="og:title"/>
 <meta content="雨群官方门户，MOD交流&amp;文游推演综合社群，全域在册18590人（第十二次普查，2026-12-19 19:20）；12·17 起群务统筹院为第一级中枢管理组" property="og:description"/>
 <meta content="website" property="og:type"/>
 <title>历史时代系列新雨社官方门户 | 雨群综合服务平台</title>
-<script src="assets/js/theme.js?v=20261220q"></script>
-<link rel="stylesheet" href="assets/css/themes.css?v=20261220q"/>
-<link rel="stylesheet" href="assets/css/base.css?v=20261220q"/>
+<script src="assets/js/theme.js?v=20261223a"></script>
+<link rel="stylesheet" href="assets/css/themes.css?v=20261223a"/>
+<link rel="stylesheet" href="assets/css/base.css?v=20261223a"/>
 </head>
 <body>
 <div class="gov-topbar">
 <span class="doc-code" id="docCode">文件编号加载中…</span>
 <span class="top-links">
-<a href="plus.html">史料规章馆</a>
-<a href="changelog.html">更新日志</a>
-<a href="admin/panel.html">成员后台</a>
+<a href="/plus">史料规章馆</a>
+<a href="/changelog">更新日志</a>
+<a href="/admin/panel">成员后台</a>
 <a href="#wiki-rule">规章文库</a>
 <a href="#contact">对外联络</a>
 <a href="#footer-legal">合规声明</a>
@@ -42,6 +43,7 @@
 </div>
 <nav>
 <button aria-label="展开菜单" class="hamburger" id="hamburgerBtn">☰</button>
+<button aria-label="搜索" class="mobile-search-btn" id="mobileSearchBtn" type="button">🔍</button>
 <ul class="nav-main" id="navMain">
 <li class="nav-item active">
 <a href="#home" data-nav="home">首页总览</a>
@@ -49,10 +51,7 @@
 <li class="nav-item">
 <a href="#history" data-nav="history">群系沿革</a>
 <ul class="sub-nav">
-<li><a href="#history">草创酸菜时代（2022）</a></li>
-<li><a href="#history">鼎盛雨姐政委时代</a></li>
-<li><a href="#history">青喧秩序动荡期</a></li>
-<li><a href="#history">胡安全新发展时代</a></li>
+<li><a href="#history">群系沿革总览</a></li>
 <li><a href="#timeline">全域重大事件大事记</a></li>
 </ul>
 </li>
@@ -68,42 +67,32 @@
 <li class="nav-item">
 <a href="#zones" data-nav="zones">分区概览</a>
 <ul class="sub-nav">
-<li><a href="#zones">主群一区/二区</a></li>
-<li><a href="#zones">三区至九区分区档案</a></li>
-<li><a href="#zones">特区：十一区啤酒馆/十二区大明</a></li>
-<li><a href="#zones">综合交流十七区</a></li>
-<li><a href="#zones">新编二十一 / 二十二区</a></li>
-<li><a href="#zones">合并黑龙十三/十四区</a></li>
-<li><a href="#zones">二十区新编与十八区筹建</a></li>
+<li><a href="#zones">分区概览</a></li>
+<li><a href="#groups">接管群聊与特区</a></li>
 </ul>
 </li>
 <li class="nav-item">
 <a href="#org-chart" data-nav="org">组织架构</a>
 <ul class="sub-nav">
-<li><a href="#org-chart">第0级：青（挂职）·胡·游 + 靖枢堂（隐退）</a></li>
-<li><a href="#org-chart">第1级：群务统筹院（第一级中枢）</a></li>
-<li><a href="#org-chart">第2级：枢密院（已解散）</a></li>
-<li><a href="#org-chart">第3级：通报处（冻结）· 分区管理组</a></li>
+<li><a href="#org-chart">组织架构图</a></li>
+<li><a href="#emergency">治理状态看板</a></li>
 </ul>
 </li>
 <li class="nav-item">
 <a href="#mod" data-nav="mod">MOD开发中心</a>
 <ul class="sub-nav">
-<li><a href="#mod">君役天下（项目封存）</a></li>
-<li><a href="#mod">火燎之路（政策封禁）</a></li>
-<li><a href="#mod">雨落兼归（破产项目）</a></li>
-<li><a href="#mod">争端渊源独立模组</a></li>
-<li><a href="#mod">模组开发招募公告</a></li>
+<li><a href="#mod">项目公示</a></li>
+<li><a href="#mod-timeline">MOD 年表</a></li>
 </ul>
 </li>
 <li class="nav-item">
 <a href="#people" data-nav="people">人物列传</a>
 <ul class="sub-nav">
-<li><a href="#people">代总群主：胡安</a></li>
-<li><a href="#people">总管：游客</a></li>
-<li><a href="#people">常务副总管（挂职）：青喧</a></li>
-<li><a href="#people">荣誉总群主：雨姐</a></li>
-<li><a href="#people">核心成员列传</a></li>
+<li><a href="#people">核心管理层人物</a></li>
+<li><a href="#people-retired">退隐先贤名录</a></li>
+<li><a href="#people-old">历任退隐管理名录</a></li>
+<li><a href="#people-staff">骨干管理团队</a></li>
+<li><a href="#people-common">普通管理团队</a></li>
 </ul>
 </li>
 <li class="nav-item">
@@ -120,13 +109,13 @@
 <a href="#wiki-rule" data-nav="rules">群务规章</a>
 </li>
 <li class="nav-item">
-<a href="plus.html" data-nav="plus">史料规章馆</a>
+<a href="/plus" data-nav="plus">史料规章馆</a>
 </li>
 <li class="nav-item">
 <a href="#contact" data-nav="contact">对外合作</a>
 </li>
 </ul>
-<div class="nav-search"> <input autocomplete="off" id="searchInput" placeholder="搜索公告/人物/事件/分区/百科" type="text"/>
+<div class="nav-search"> <input aria-label="搜索公告、人物、事件、分区、百科" autocomplete="off" id="searchInput" placeholder="搜索公告/人物/事件/分区/百科" type="text"/>
 <div class="search-result" id="searchResult"></div></div>
 <button aria-label="切换主题" class="theme-toggle" id="themeToggle">☾</button></nav>
 <div class="banner-wrap" id="home">
@@ -152,8 +141,8 @@
 <li data-target="people">核心人物</li>
 <li data-target="zones">分区入口</li>
 <li data-target="groups">接管群聊与特区</li>
-<li><a href="admin/panel.html" style="color:var(--seal);font-weight:bold;">↗ 成员后台</a></li>
-<li><a href="plus.html" style="color:var(--seal);font-weight:bold;">↗ 史料规章馆</a></li>
+<li><a href="/admin/panel" style="color:var(--seal);font-weight:bold;">↗ 成员后台</a></li>
+<li><a href="/plus" style="color:var(--seal);font-weight:bold;">↗ 史料规章馆</a></li>
 </ul>
 </div>
 </div>
@@ -244,6 +233,7 @@
 <h3 id="surveysTitle" style="font-size:15px;color:var(--ink);margin:10px 0 8px;border-bottom:1px solid var(--border);padding-bottom:6px;">四、历次全域普查汇总</h3>
 <p class="org-intro" id="surveysIntro">加载中…</p>
 <div class="sv-tablewrap"><table class="sv-table" id="surveysTable"></table></div>
+<p class="table-scroll-hint">← 左右滑动查看完整表格 →</p>
 <div class="org-notes" id="surveysNotes"></div>
 </div>
 </div>
@@ -320,7 +310,7 @@
 <p class="org-intro">本站采用 Wiki 式协作维护：编辑成员经超级管理员审批后，可登录后台更新公告、分区、人物与普查数据。</p>
 <div class="mem-grid" id="memberBox"><div class="loading-placeholder">加载中…</div></div>
 <div class="mem-actions">
-<a class="mem-btn primary" href="admin/panel.html">成员登录 / 申请编辑权限</a>
+<a class="mem-btn primary" href="/admin/panel">成员登录 / 申请编辑权限</a>
 <span class="mem-tip">首次使用请点「申请编辑权限」，由超级管理员审批</span>
 </div>
 </div>
@@ -332,7 +322,6 @@
 <li><span class="frozen-item">友好社群联盟入驻申请</span><span class="frozen-tag">已冻结</span></li>
 <li><span class="frozen-item">问题反馈与违规举报通道</span><span class="frozen-tag">已冻结</span></li>
 <li><span class="frozen-item">MOD作者入驻与资源合作</span><span class="frozen-tag">已冻结</span></li>
-<li style="font-family:'PingFang SC','Microsoft YaHei',sans-serif;"><span class="frozen-item">联络部邮箱（群务统筹院 · 通报处管辖）：hsu397707@gmail.com</span><span class="frozen-tag">已冻结</span></li>
 <li><a href="https://hstv.de5.net/" rel="noopener" target="_blank">胡说TV娱乐频道</a><span class="frozen-tag">已冻结</span></li>
 </ul>
 </div>
@@ -354,41 +343,8 @@
 </div>
 <button aria-label="返回顶部" class="back-top" id="backTopBtn">↑</button>
 <footer id="footerBox">
-<div class="footer-inner"><p class="loading-placeholder">加载中...</p></div>
+<div class="footer-inner"><p>新雨社门户 · 历史时代系列 · 民间社群自治平台</p></div>
 </footer>
-<script src="data/data.js?v=20261220q"></script>
-<script src="assets/js/app.js?v=20261220q"></script>
-<script data-tabbit-widget-diagnostics="true">
-(function(){
-  if (window.__tabbitWidgetDiagnosticsInstalled) return;
-  window.__tabbitWidgetDiagnosticsInstalled = true;
-  window.__TABBIT_WIDGET_ERRORS__ = window.__TABBIT_WIDGET_ERRORS__ || [];
-  function emit(level, args) {
-    var payload = {
-      type: "tabbit_widget_diagnostics",
-      level: level,
-      message: Array.prototype.slice.call(args || []).map(function(item) {
-        if (item && item.stack) return item.stack;
-        if (typeof item === "string") return item;
-        try { return JSON.stringify(item); } catch (_) { return String(item); }
-      }).join(" "),
-      timestamp: Date.now()
-    };
-    window.__TABBIT_WIDGET_ERRORS__.push(payload);
-    try { window.parent && window.parent.postMessage(payload, "*"); } catch (_) {}
-  }
-  var originalError = console.error;
-  console.error = function() {
-    emit("error", arguments);
-    return originalError && originalError.apply(console, arguments);
-  };
-  window.addEventListener("error", function(event) {
-    emit("error", [event.message || "Script error", event.filename || "", event.lineno || ""]);
-  });
-  window.addEventListener("unhandledrejection", function(event) {
-    emit("unhandledrejection", [event.reason || "Unhandled promise rejection"]);
-  });
-})();
-</script>
+<script src="assets/js/app.js?v=20261223a"></script>
 </body>
 </html>

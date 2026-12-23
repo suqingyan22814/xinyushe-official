@@ -1490,3 +1490,20 @@ img.mem-avatar { object-fit: cover; }
     border-radius: 99px; color: var(--ink-muted); background: var(--paper);
     vertical-align: middle;
 }
+
+/* ═══ 2026-12-23 评审修复：移动端搜索、列表折叠、导航与表格提示 ═══ */
+.mobile-search-btn { display: none; background: none; border: none; color: var(--on-accent); font-size: 17px; cursor: pointer; padding: 10px 8px; }
+.list-more { list-style: none; text-align: center; margin-top: 10px; }
+.list-more-btn { border: 1px solid var(--border); background: var(--paper-card); color: var(--seal); border-radius: 99px; padding: 6px 16px; font-size: 12px; cursor: pointer; font-family: var(--font-body); }
+.list-more-btn:hover { border-color: var(--seal); }
+.table-scroll-hint { display: none; font-size: 11px; color: var(--ink-muted); text-align: center; margin-top: 5px; }
+@media screen and (max-width: 768px) {
+    .mobile-search-btn { display: block; }
+    .banner-wrap { height: 120px; }
+    .table-scroll-hint { display: block; }
+}
+@media screen and (min-width: 769px) {
+    .nav-main { flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+    .nav-main::-webkit-scrollbar { display: none; }
+    .nav-item { flex-shrink: 0; }
+}

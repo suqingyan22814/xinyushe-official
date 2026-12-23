@@ -21,6 +21,6 @@
 
 # 脚本与样式：必须每次校验，避免改了代码还跑旧缓存
 /assets/js/*.js
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
 /assets/css/*.css
-  Cache-Control: no-cache, must-revalidate
+  Cache-Control: public, max-age=31536000, immutable
